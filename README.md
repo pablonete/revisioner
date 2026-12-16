@@ -39,4 +39,8 @@ Your queue, history, notification state, linked session IDs, layout, dependencie
 
 When you ask Copilot to add a PR, open a review session, record dependencies, or run the optional automation, the relevant PR and session details can appear in the Copilot conversation and tool results. Review and archive actions are handed off to the native Copilot app; they don't submit a GitHub review. Linked sessions are local, but the Copilot conversation is not a local-only data boundary.
 
-See the [behavior specification](pr-review-queue/docs/spec.md) for the details. Vendored assets retain their [Primer](pr-review-queue/primer-LICENSE) and [Octicons](pr-review-queue/octicons-LICENSE) MIT notices.
+See the [behavior specification](docs/spec.md) for the details.
+
+## License
+
+Revisioner is licensed under the [MIT License](LICENSE). Vendored assets retain their [Primer](primer-LICENSE) and [Octicons](octicons-LICENSE) MIT notices.
