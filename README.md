@@ -34,4 +34,8 @@ Revisioner reads GitHub.com through the authenticated `gh` CLI. It reads PR and 
 
 Your queue, history, notification state, linked session IDs, layout, dependencies, and archive preference are stored on this device in `$COPILOT_HOME/extension-data/pr-review-queue/queue.json` (`~/.copilot` is the default Copilot home). `PR_REVIEW_QUEUE_DATA_DIR` can point the extension process to a separate data directory.
 
-See the [behavior specification](pr-review-queue/docs/spec.md) for the details. Vendored assets retain their [Primer](pr-review-queue/primer-LICENSE) and [Octicons](pr-review-queue/octicons-LICENSE) MIT notices.
+See the [behavior specification](docs/spec.md) for the details.
+
+## License
+
+Revisioner is licensed under the [MIT License](LICENSE). Vendored assets retain their [Primer](primer-LICENSE) and [Octicons](octicons-LICENSE) MIT notices.

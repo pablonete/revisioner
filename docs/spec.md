@@ -56,4 +56,4 @@ An optional hourly session automation can refresh the same queue with no GitHub 
 
 - Use the signed-in GitHub CLI account; a queue already associated with a different login must not refresh under the wrong account.
 - Store queue data in `$COPILOT_HOME/extension-data/pr-review-queue/queue.json`, with `~/.copilot` as the default Copilot home. `PR_REVIEW_QUEUE_DATA_DIR` can override the data directory.
-- Keep personal PR records, history, linked session IDs, notifications, coordinates, and dependency data out of the extension folder and any shared package or gist. The extension folder contains only the implementation, assets, tests, and docs.
+- Keep personal PR records, history, linked session IDs, notifications, coordinates, and dependency data out of the extension folder and any shared package or gist. The extension folder contains only the implementation, assets, and tests.
