@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en" data-color-mode="auto" data-light-theme="light" data-dark-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PR review queue</title>
+    <link rel="stylesheet" href="primer.css">
+    <link rel="stylesheet" href="queue.css">
+    <script defer src="queue.js"></script>
+</head>
+<body>
+    <div class="queue-orbs" aria-hidden="true">
+        <svg class="queue-orb queue-orb-tl" id="orbs-waiting" viewBox="0 0 400 400" focusable="false"></svg>
+        <svg class="queue-orb queue-orb-tr" id="orbs-reviewed" viewBox="0 0 400 400" focusable="false"></svg>
+        <svg class="queue-orb queue-orb-bl" id="orbs-closed" viewBox="0 0 400 400" focusable="false"></svg>
+        <svg class="queue-orb queue-orb-br" id="orbs-ignore" viewBox="0 0 400 400" focusable="false"></svg>
+    </div>
+    <main>
+        <header class="queue-header">
+            <div class="queue-heading">
+                <div class="queue-title">
+                    <h1>PR review queue</h1>
+                    <button type="button" class="queue-refresh" id="refresh" aria-label="Refresh from GitHub" title="Refresh from GitHub">
+                        <span class="queue-octicon" aria-hidden="true"></span>
+                    </button>
+                    <span class="queue-refreshed color-fg-muted" aria-live="polite"><time id="refreshed">Loading…</time><span class="queue-refreshing" aria-hidden="true">Refreshing from GitHub…</span></span>
+                </div>
+            </div>
+            <div class="queue-header-controls">
+                <div class="queue-view-toggle BtnGroup" role="group" aria-label="Queue view">
+                    <button type="button" class="btn btn-sm BtnGroup-item" id="view-list" aria-pressed="true" aria-controls="queue-list">List</button>
+                    <button type="button" class="btn btn-sm BtnGroup-item" id="view-canvas" aria-pressed="false" aria-controls="queue-board">Canvas</button>
+                </div>
+                <input class="form-control queue-filter" id="filter" type="search" placeholder="Filter by title, repo, PR, author" aria-label="Filter by title, repo, PR, author">
+            </div>
+        </header>
+
+        <p id="feedback" role="status" hidden></p>
+        <details id="warnings" class="flash flash-warn" hidden>
+            <summary id="warning-count"></summary>
+            <ul id="warning-list"></ul>
+        </details>
+
+        <div id="queue-list">
+        <section class="Box queue-group" aria-labelledby="active-title">
+            <div class="Box-header group-label">
+                <h2 id="active-title" class="Box-title">Active <span class="Counter queue-pill queue-pill-active" id="active-wait" title="Waiting for your review">0</span><span class="queue-of color-fg-muted" id="active-of"></span></h2>
+            </div>
+            <div id="active"></div>
+        </section>
+        <details class="Box queue-group">
+            <summary class="Box-header group-label">
+                <h2 class="Box-title">Ignore <span class="Counter queue-pill" id="ignore-count">0</span></h2>
+            </summary>
+            <div id="ignore"></div>
+        </details>
+        <details class="Box queue-group">
+            <summary class="Box-header group-label">
+                <h2 class="Box-title">Closed <span class="Counter queue-pill" id="closed-count">0</span></h2>
+            </summary>
+            <div id="closed"></div>
+        </details>
+        </div>
+        <div id="queue-board" hidden>
+            <p class="queue-board-hint color-fg-muted" id="canvas-hint">Drag a card or focus it and use the arrow keys to move it. Dashed arrows point to the prerequisite PR.</p>
+            <div class="queue-board-scroll" tabindex="0" role="region" aria-label="PR canvas">
+                <div class="queue-board-grid">
+                    <section class="queue-zone" aria-labelledby="board-active-title">
+                        <h2 class="queue-zone-title" id="board-active-title">Active <span class="Counter queue-pill queue-pill-active" id="board-active-wait" title="Waiting for your review">0</span><span class="queue-of color-fg-muted" id="board-active-of"></span></h2>
+                        <div class="queue-zone-cards" id="board-active"></div>
+                    </section>
+                    <details class="queue-zone queue-zone-ignore" open>
+                        <summary class="queue-zone-summary">
+                            <h2 class="queue-zone-title"><span class="queue-zone-label">Ignore</span> <span class="Counter queue-pill" id="board-ignore-count">0</span></h2>
+                        </summary>
+                        <div class="queue-zone-cards" id="board-ignore"></div>
+                    </details>
+                    <details class="queue-zone queue-zone-closed" open>
+                        <summary class="queue-zone-summary">
+                            <h2 class="queue-zone-title">Closed <span class="Counter queue-pill" id="board-closed-count">0</span></h2>
+                        </summary>
+                        <div class="queue-zone-cards" id="board-closed"></div>
+                    </details>
+                </div>
+            </div>
+        </div>
+        <footer class="color-fg-muted"><button type="button" class="btn-link Link--secondary queue-how-link" id="how-open" aria-haspopup="dialog">How this works</button> · <a class="Link--secondary" href="https://github.com/pablonete/revisioner" target="_blank" rel="noopener noreferrer">Revisioner on GitHub</a> · Built with <span class="queue-love" role="img" aria-label="love">♥</span> by <a class="Link--secondary" href="https://github.com/pablonete" target="_blank" rel="noopener noreferrer">@pablonete</a></footer>
+    </main>
+    <dialog class="queue-how" id="how" aria-labelledby="how-title">
+        <div class="queue-how-head">
+            <h2 id="how-title">How this works</h2>
+            <button type="button" class="btn-octicon queue-how-close" id="how-close" aria-label="Close">✕</button>
+        </div>
+        <svg class="queue-how-diagram" viewBox="0 0 560 250" role="img" aria-label="PRs flow from GitHub or chat into Active. Review opens a session; reviewed PRs stay open and return to Active when they change. Ignore parks a PR. When a PR closes it moves to Closed. Session archiving is optional.">
+            <defs>
+                <marker id="how-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z"/></marker>
+            </defs>
+            <g class="how-box"><rect x="10" y="30" width="150" height="44" rx="8"/><text x="85" y="48">GitHub</text><text class="how-sub" x="85" y="64">requested · assigned</text></g>
+            <g class="how-box"><rect x="10" y="110" width="150" height="44" rx="8"/><text x="85" y="128">Chat</text><text class="how-sub" x="85" y="144">“add this PR”</text></g>
+            <g class="how-box how-active"><rect x="210" y="70" width="130" height="44" rx="8"/><text x="275" y="88">Active</text><text class="how-sub" x="275" y="104">waiting for you</text></g>
+            <g class="how-box how-ignore"><rect x="210" y="190" width="130" height="44" rx="8"/><text x="275" y="208">Ignore</text><text class="how-sub" x="275" y="224">parked</text></g>
+            <g class="how-box"><rect x="400" y="30" width="150" height="44" rx="8"/><text x="475" y="48">Review session</text><text class="how-sub" x="475" y="64">create or resume</text></g>
+            <g class="how-box how-reviewed"><rect x="400" y="110" width="150" height="44" rx="8"/><text x="475" y="128">Reviewed</text><text class="how-sub" x="475" y="144">kept open</text></g>
+            <g class="how-box how-closed"><rect x="400" y="190" width="150" height="44" rx="8"/><text x="475" y="208">Closed · merged</text><text class="how-sub" x="475" y="224">optional archive</text></g>
+            <g class="how-edge">
+                <path d="M160 52 210 84"/>
+                <path d="M160 132 210 100"/>
+                <path d="M340 84 400 52"/>
+                <path d="M475 74V110"/>
+                <path d="M400 132 340 100"/>
+                <path d="M262 114V190" marker-start="url(#how-arrow)"/>
+                <path d="M475 154V190"/>
+            </g>
+            <g class="how-label">
+                <text x="360" y="56">Review</text>
+                <text x="362" y="134">changes</text>
+                <text x="290" y="156" text-anchor="start">Ignore · Active</text>
+                <text x="484" y="176" text-anchor="start">PR closes</text>
+            </g>
+        </svg>
+        <ol class="queue-how-steps">
+            <li><strong>PRs come in</strong>
+                <ul>
+                    <li>Press Refresh to pull review requests and assignments from GitHub. Hourly refresh is optional.</li>
+                    <li>Add any other PR from the chat: “add &lt;PR link&gt; to my review queue”.</li>
+                    <li>You only get notified about new or priority PRs.</li>
+                </ul>
+            </li>
+            <li><strong>Triage</strong>
+                <ul>
+                    <li><strong>Active</strong> is your to-do list; the green pill counts PRs waiting for you.</li>
+                    <li>Move PRs you won't review to <strong>Ignore</strong>; move them back any time.</li>
+                    <li>Switch to <strong>Canvas</strong> to arrange or overlap cards within their area. Your positions are saved locally.</li>
+                </ul>
+            </li>
+            <li><strong>Review</strong>
+                <ul>
+                    <li><strong>Review</strong> opens a local review session with the PR checked out.</li>
+                    <li><strong>Resume</strong> reopens that same session, so context is never lost.</li>
+                </ul>
+            </li>
+            <li><strong>After reviewing</strong>
+                <ul>
+                    <li>The PR stays in Active, marked reviewed, and its session stays open in case another look is needed.</li>
+                    <li>New commits or a new review request put it back in your waiting count.</li>
+                </ul>
+            </li>
+            <li><strong>Done</strong>
+                <ul>
+                    <li>When a PR is merged or closed it moves to <strong>Closed</strong>. By default, its local review session is left alone.</li>
+                    <li><label><input id="auto-archive" type="checkbox" disabled> Automatically archive eligible linked local review sessions on refresh</label>. Applies to already-closed PRs too. Copilot still checks the exact PR and session and respects app safeguards.</li>
+                </ul>
+            </li>
+        </ol>
+        <p id="archive-feedback" role="status" hidden></p>
+    </dialog>
+</body>
+</html>

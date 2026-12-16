@@ -1,0 +1,181 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { createStore, ensureRecord, importMarkdown, newState, parsePR, saveCanvasDependencies, saveCanvasLayout, saveCanvasPosition, sectionOf } from "./store.mjs";
+import { recordReviewResult, requestReview, reviewStatus } from "./review.mjs";
+import { checkStatus } from "./github.mjs";
+import { archiveRequests, archiveResult, archiveWork, dispatchArchives } from "./archive.mjs";
+
+const url = "https://github.com/example/widgets/pull/42";
+const { key } = parsePR(url);
+
+test("initial and new canvas placements never overwrite existing coordinates", async t => {
+    const dir = await mkdtemp(join(tmpdir(), "review-queue-test-"));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const store = createStore(dir);
+    const other = "https://github.com/example/widgets/pull/43";
+    const draft = { key, section: "active", x: 0, y: 100 };
+    await store.update(state => { ensureRecord(state, url).state = "OPEN"; });
+    await saveCanvasLayout(store, { positions: [draft] });
+    await saveCanvasPosition(store, { url, section: "active", x: 20, y: 40 });
+    await store.update(state => { ensureRecord(state, other).state = "OPEN"; });
+    const next = { ...draft, key: parsePR(other).key, x: 320, y: 0 };
+    await saveCanvasLayout(store, { positions: [draft, next] });
+    const state = await createStore(dir).read();
+    assert.equal(state.canvasLayoutInitialized, true);
+    assert.deepEqual(state.records[key].canvasPositions.active, { x: 20, y: 40, layer: 1 });
+    assert.deepEqual(state.records[next.key].canvasPositions.active, { x: 320, y: 0, layer: 0 });
+});
+
+test("canvas dependencies persist with their direction and reject cycles without overwriting", async t => {
+    const dir = await mkdtemp(join(tmpdir(), "review-queue-test-"));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const store = createStore(dir);
+    const other = "https://github.com/example/widgets/pull/43";
+    await store.update(state => {
+        ensureRecord(state, url);
+        ensureRecord(state, other);
+    });
+    const edge = { before: url, after: other, reason: "Deploy the consumer first." };
+    await saveCanvasDependencies(store, { dependencies: [edge] });
+    await assert.rejects(saveCanvasDependencies(store, {
+        dependencies: [edge, { ...edge, before: other, after: url }],
+    }), /cannot form a cycle/);
+    assert.deepEqual((await createStore(dir).read()).canvasDependencies,
+        [{ before: key, after: parsePR(other).key, reason: edge.reason }]);
+});
+
+test("canvas positions survive reloads and follow the PR's queue area", async t => {
+    const dir = await mkdtemp(join(tmpdir(), "review-queue-test-"));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const store = createStore(dir);
+    const other = "https://github.com/example/widgets/pull/43";
+    await store.update(state => {
+        ensureRecord(state, url).state = "OPEN";
+        ensureRecord(state, other).state = "OPEN";
+    });
+    const active = { url, section: "active", x: 24, y: 30 };
+    await saveCanvasPosition(store, active);
+    await saveCanvasPosition(store, { ...active, url: other });
+    await store.update(state => { state.records[key].state = "MERGED"; });
+    await assert.rejects(saveCanvasPosition(store, active), /no longer in this canvas area/);
+    await assert.rejects(async () => saveCanvasPosition(store, { ...active, x: -1 }), /Invalid canvas coordinates/);
+    await saveCanvasPosition(store, { url, section: "closed", x: 8, y: 10 });
+    const { records } = await createStore(dir).read();
+    assert.deepEqual(records[key].canvasPositions, {
+        active: { x: 24, y: 30, layer: 1 }, closed: { x: 8, y: 10, layer: 1 },
+    });
+    assert.deepEqual(records[parsePR(other).key].canvasPositions.active, { x: 24, y: 30, layer: 2 });
+});
+
+test("check colors distinguish required failures, optional failures, and work in progress", () => {
+    const optional = { __typename: "CheckRun", status: "COMPLETED", conclusion: "FAILURE", isRequired: false };
+    const required = { __typename: "StatusContext", state: "ERROR", isRequired: true };
+    const running = { __typename: "CheckRun", status: "IN_PROGRESS", isRequired: true };
+    assert.equal(checkStatus("FAILURE", [optional]), "OPTIONAL_FAILURE");
+    assert.equal(checkStatus("FAILURE", [optional, running]), "PENDING");
+    assert.equal(checkStatus("PENDING", [optional, required, running]), "REQUIRED_FAILURE");
+    assert.equal(checkStatus("FAILURE"), "UNCLASSIFIED_FAILURE");
+    assert.equal(checkStatus("SUCCESS"), "SUCCESS");
+});
+
+async function localStore(t) {
+    const dir = await mkdtemp(join(tmpdir(), "review-queue-test-"));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    return createStore(dir);
+}
+
+test("archiving requires opt-in and requests only eligible closed sessions once", async t => {
+    const store = await localStore(t);
+    const sessionId = "00000000-0000-4000-8000-000000000001";
+    await store.update(state => Object.assign(ensureRecord(state, url), { state: "OPEN", reviewSession: sessionId, liveAt: new Date().toISOString() }));
+    await assert.rejects(archiveResult(store, { url, sessionId }), /changed/);
+    await store.update(state => { state.records[key].state = "MERGED"; });
+    const sent = [];
+    const session = { send: async value => sent.push(value) };
+    assert.deepEqual(archiveWork(await store.read()), { archiveRequests: [] });
+    await dispatchArchives(store, session);
+    await store.update(state => { state.autoArchive = true; state.records[key].state = "OPEN"; });
+    assert.deepEqual(archiveRequests(await store.read()), []);
+    await store.update(state => { state.records[key].state = "MERGED"; });
+    const pending = archiveWork(await store.read());
+    assert.deepEqual(pending.archiveRequests, [{ url, sessionId }]);
+    assert.match(pending.archiveInstructions, /Verify|verify/);
+    await dispatchArchives(store, session);
+    assert.equal(sent.length, 1);
+    assert.ok(sent[0].prompt.includes(sessionId));
+    await assert.rejects(archiveResult(store, { url, sessionId: "wrong" }), /changed/);
+    await store.update(state => { state.autoArchive = false; });
+    assert.deepEqual(archiveWork(await store.read()), { archiveRequests: [] });
+    await dispatchArchives(store, session);
+    await archiveResult(store, { url, sessionId });
+    await store.update(state => { state.autoArchive = true; });
+    await dispatchArchives(store, session);
+    assert.equal(sent.length, 1);
+    assert.deepEqual(archiveRequests(await store.read()), []);
+});
+test("manual placement beats exactly seven days and survives closure/reopen", () => {
+    const opened = Date.parse("2026-03-01T10:00:00Z");
+    const sevenDays = 7 * 86400000;
+    const record = { state: "OPEN", waitSince: new Date(opened).toISOString() };
+    assert.equal(sectionOf(record, opened + sevenDays), "active");
+    assert.equal(sectionOf(record, opened + sevenDays + 1), "ignore");
+    record.placement = "active";
+    assert.equal(sectionOf(record, opened + sevenDays + 1), "active");
+    record.state = "MERGED";
+    assert.equal(sectionOf(record, opened + sevenDays + 1), "closed");
+    record.state = "OPEN";
+    assert.equal(sectionOf(record, opened + sevenDays + 1), "active");
+});
+
+test("Markdown migration is case-insensitively idempotent and keeps draft and placement", () => {
+    const md = `<!-- review-queue-placement: Example/Widgets#42 active -->
+## Ignore
+| 🚧 **DRAFT** · [example/widgets#42](${url}) — Build widgets | [@author](https://github.com/author) | Checks passed | 9d |
+`;
+    const state = newState();
+    assert.equal(importMarkdown(md, state, "2026-03-12T10:00:00Z"), 1);
+    assert.equal(importMarkdown(md, state, "2026-03-13T10:00:00Z"), 0);
+    assert.ok(state.records[key].draft);
+    assert.equal(state.records[key].title, "Build widgets");
+    assert.equal(sectionOf(state.records[key]), "active");
+});
+
+test("concurrent writers preserve each other's records and a failed mutation leaves the old state", async t => {
+    const store = await localStore(t);
+    await Promise.all([1, 2, 3].map(n => store.update(state => ensureRecord(state, `https://github.com/example/widgets/pull/${n}`))));
+    await assert.rejects(store.update(state => { delete state.records["example/widgets#2"]; throw new Error("failed"); }), /failed/);
+    await store.update(state => { ensureRecord(state, url).placement = "active"; });
+    const saved = await store.read();
+    assert.equal(Object.keys(saved.records).length, 4);
+    assert.equal(saved.records[key].placement, "active");
+});
+
+test("review click waits for the matching handoff before showing Resume and reuses its verified session", async t => {
+    const store = await localStore(t);
+    await store.update(state => ensureRecord(state, url));
+    const sent = [];
+    const shown = [];
+    const session = { sessionId: "coordinator-1", send: async ({ prompt, displayPrompt }) => { sent.push(prompt); shown.push(displayPrompt); } };
+    await Promise.all([requestReview(store, session, url), requestReview(store, session, url)]);
+    let record = (await store.read()).records[key];
+    assert.equal(sent.length, 1);
+    assert.equal(shown[0], "Opening review session for example/widgets#42…");
+    assert.ok(sent[0].includes("send one short message to coordinator session coordinator-1"));
+    assert.ok(reviewStatus(record).pending);
+    assert.equal(record.reviewSession, undefined);
+    const { request } = record.reviewRequest;
+    await assert.rejects(recordReviewResult(store, { url, request, outcome: "opened" }), /Invalid/);
+    const sessionId = "00000000-0000-4000-8000-000000000001";
+    await recordReviewResult(store, { url, request, outcome: "opened", sessionId });
+    record = (await store.read()).records[key];
+    assert.equal(record.reviewSession, sessionId);
+    assert.deepEqual(reviewStatus(record), {});
+    await requestReview(store, session, url.toUpperCase());
+    assert.ok(sent[1].includes(sessionId));
+    assert.ok(!sent[1].includes("use open_pr_session"));
+    assert.ok(!sent[1].includes("coordinator session"));
+    await assert.rejects(recordReviewResult(store, { url, request, outcome: "opened", sessionId }), /no longer matches/);
+});

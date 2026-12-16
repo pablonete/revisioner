@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "initialization": "module",
+  "canvases": [
+    {
+      "id": "pr-review-queue",
+      "displayName": "PR review queue",
+      "description": "View and manage your personal GitHub pull request review queue, history, and local review sessions.",
+      "actions": [
+        {
+          "name": "summary",
+          "description": "Read queue counts, saved dependencies, and last refresh status without refreshing GitHub."
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "pr_review_queue_add",
+      "description": "Track one GitHub.com pull request explicitly requested by the user. Reads GitHub but does not write to it.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["url"],
+        "properties": { "url": { "type": "string" } }
+      }
+    },
+    {
+      "name": "pr_review_queue_set_dependencies",
+      "description": "Replace the queue's complete dependency graph using explicit evidence. The before PR is the prerequisite for the after PR. Include existing edges to keep them.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["dependencies"],
+        "properties": {
+          "dependencies": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["before", "after", "reason"],
+              "properties": {
+                "before": { "type": "string" },
+                "after": { "type": "string" },
+                "reason": { "type": "string", "maxLength": 300 }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "pr_review_queue_archive_result",
+      "description": "Record a closed PR's linked local review session as archived only after native app verification. Use the original sessionId from archiveRequests.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["url", "sessionId"],
+        "properties": { "url": { "type": "string" }, "sessionId": { "type": "string" } }
+      }
+    },
+    {
+      "name": "pr_review_queue_sync",
+      "description": "Refresh the personal PR review queue from GitHub without writing to GitHub. Return pending review notifications, priority first. Acknowledge only after publishing the ping.",
+      "parameters": { "type": "object", "properties": {}, "additionalProperties": false }
+    },
+    {
+      "name": "pr_review_queue_acknowledge",
+      "description": "Acknowledge pending personal PR review notifications after successfully delivering them.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ids"],
+        "properties": { "ids": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } } }
+      }
+    },
+    {
+      "name": "pr_review_queue_review_result",
+      "description": "Finish the canvas's active review handoff. Report opened only with a verified native app session ID for the exact PR. Use another outcome only when the app operation was not performed.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["url", "request", "outcome"],
+        "properties": {
+          "url": { "type": "string" },
+          "request": { "type": "string" },
+          "outcome": { "enum": ["opened", "archived", "choose", "unconfigured", "unavailable"] },
+          "sessionId": { "type": "string" }
+        }
+      }
+    }
+  ]
+}
