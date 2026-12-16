@@ -18,7 +18,7 @@ The best usage is having a top coordinator session with the canvas opened, and e
 
 You'll need a GitHub Copilot desktop app that supports canvas extensions. Use a local session with extensions allowed. Install the [GitHub CLI](https://cli.github.com/) (`gh`) and sign it in to the GitHub.com account whose queue you want to use: `gh auth login --hostname github.com`.
 
-1. In Copilot chat, ask: **“Install the Revisioner canvas extension for my user from `https://github.com/pablonete/revisioner/tree/main/revisioner`.”** Use the [extension folder URL](https://github.com/pablonete/revisioner/tree/main/revisioner), not the repository homepage. User scope makes it available across local projects. If you have the old `pr-review-queue` extension installed, disable it before installing `revisioner`; the new installation uses the same saved queue.
+1. In Copilot chat, ask: **“Install the Revisioner canvas extension for my user from `https://github.com/pablonete/revisioner/tree/main/revisioner`.”** Use the [extension folder URL](https://github.com/pablonete/revisioner/tree/main/revisioner), not the repository homepage. User scope makes it available across local projects.
 2. Ask **“Open the PR review queue canvas”**, then click **Refresh**. Revisioner discovers open PRs that directly request your review or are assigned to you, excluding your own PRs.
 3. Use **Review** or **Resume** to open or focus the matching local Copilot session. If no session exists, the PR's repository must already be configured in Copilot before Revisioner can open one. You still decide what to submit on GitHub.
 
