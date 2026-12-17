@@ -32,8 +32,13 @@ import { createStore, logEvent, parsePR, saveCanvasDependencies, saveCanvasLayou
 import { addManual, statusText, syncQueue } from "./github.mjs";
 import { recordReviewResult, requestReview, reviewStatus } from "./review.mjs";
 import { archiveResult, archiveWork, dispatchArchives } from "./archive.mjs";
+import { readVersion } from "./version.mjs";
 
 const store = createStore();
+const version = await readFile(new URL("version.json", import.meta.url), "utf8").then(readVersion).catch(error => {
+    if (error.code !== "ENOENT") console.warn(`Revisioner: ignoring version.json: ${error.message}`);
+    return null;
+});
 const [declaration] = manifest.canvases;
 const servers = new Map();
 const assets = new Map([
@@ -75,7 +80,7 @@ function serialize(state) {
     sections.closed.sort((a, b) => (Date.parse(b.closedAt) || 0) - (Date.parse(a.closedAt) || 0));
     return { login: state.login, sections, canvasDependencies: state.canvasDependencies ?? [],
         canvasLayoutInitialized: !!state.canvasLayoutInitialized,
-        errors: state.errors, lastSync: state.lastSync, refreshing: !!inFlight, settings: settingsOf(state) };
+        errors: state.errors, lastSync: state.lastSync, refreshing: !!inFlight, settings: settingsOf(state), version };
 }
 
 function place({ url, placement }) {
