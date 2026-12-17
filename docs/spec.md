@@ -10,6 +10,8 @@ Revisioner is a personal pull request queue for GitHub.com. **List** is for scan
 - The case-insensitive filter matches title, repository, PR number, author, and status text. Filtering does not change placement, coordinates, or counts.
 - **Active** shows a green pill for PRs waiting for the user, followed by `of N` for the total. **Ignore** and **Closed** show totals in neutral pills. Reviewed PRs can remain Active without counting as waiting.
 - **How this works** opens an in-panel guide with numbered steps and a workflow diagram.
+- **Settings** opens an in-panel dialog with custom review instructions, the **Storybook for UI PRs** option, and automatic session archiving. Changes apply when saved.
+- When newer commits need review, the PR links to the changes since the user's last reviewed revision on GitHub, even if the approval was dismissed: the PR's partial diff (`/pull/N/files/<reviewed>..<head>`), or a compare view when the branch was force-pushed. The row counts only PR commits and omits the count if the reviewed commit is outside the returned list. The link opens in the browser, not in a local review session.
 
 ## List
 
@@ -45,9 +47,9 @@ Revisioner is a personal pull request queue for GitHub.com. **List** is for scan
 
 1. **Collect PRs.** Refresh discovers open PRs directly assigned to the signed-in user or requesting their review. To track another PR, ask in chat: `Add <GitHub PR URL> to my review queue`. Automatic discovery excludes the user's own PRs.
 2. **Triage.** Use a PR's action menu to move it between Active and Ignore. An explicit placement overrides automatic placement for open PRs. An unreviewed request waiting more than seven days can move to Ignore automatically. Closed and merged PRs always go to Closed.
-3. **Review.** **Review** finds an existing local session for the exact PR or opens one if none exists and the repository is already configured. **Resume** uses the linked session. If the match is ambiguous, ask the user to choose; if the session is archived, ask the user to restore it. Opening a session does not submit a review or make changes to the PR.
+3. **Review.** **Review** finds an existing local session for the exact PR or opens one if none exists and the repository is already configured. **Resume** uses the linked session. If the match is ambiguous, ask the user to choose; if the session is archived, ask the user to restore it. Opening a session does not submit a review or make changes to the PR. Send custom review instructions or **Storybook for UI PRs** when the verified session hasn't received the current settings; send a notice when clearing settings it previously received. Record delivery only when the coordinator confirms the message was accepted for that same session.
 4. **Re-review when needed.** Keep the session available after the review. The queue checks whether the review applies to the current revision. For a watched PR, a new revision, a renewed request, or an author reply can make it a priority re-review. When the review session reports a submitted review, refresh the queue.
-5. **Optional archive on closure.** Automatic archiving is off until explicitly enabled in **How this works**. When enabled (including for previously closed PRs), verify the exact linked local session and confirm on GitHub that the PR is still closed or merged. Archive only if the coordinator is allowed to archive that session and doing so won't discard unrelated work. Record completion only after verifying the archived state. If verification or archiving fails, leave it pending.
+5. **Optional archive on closure.** Automatic archiving is off until explicitly enabled in **Settings**. When enabled (including for previously closed PRs), verify the exact linked local session and confirm on GitHub that the PR is still closed or merged. Archive only if the coordinator is allowed to archive that session and doing so won't discard unrelated work. Record completion only after verifying the archived state. If verification or archiving fails, leave it pending.
 
 ### Scheduled refresh and notifications
 
@@ -57,4 +59,4 @@ An optional hourly session automation can refresh the same queue with no GitHub 
 
 - Use the signed-in GitHub CLI account; a queue already associated with a different login must not refresh under the wrong account.
 - Store queue data in `$COPILOT_HOME/extension-data/pr-review-queue/queue.json`, with `~/.copilot` as the default Copilot home. `PR_REVIEW_QUEUE_DATA_DIR` can override the data directory.
-- Keep personal PR records, history, linked session IDs, notifications, coordinates, and dependency data out of the extension folder and any shared package or gist. The extension folder contains only the implementation, assets, and tests.
+- Keep personal PR records, history, linked session IDs, notifications, coordinates, dependency data, and settings out of the extension folder and any shared package or gist. The extension folder contains only the implementation, assets, and tests.

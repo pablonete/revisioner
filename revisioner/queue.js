@@ -9,6 +9,7 @@ let reading = false;
 let view = "list";
 let drag;
 let updateVersion = 0;
+let openedSettings;
 const openHistory = new Set();
 const times = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -245,6 +246,17 @@ function prDetails(record, section, tag = "td") {
     const keyLine = node("div", "pr-key");
     keyLine.append(link(record.key, record.url, "Link--secondary"), copyButton(record));
     pr.append(heading, keyLine);
+    const since = record.state === "OPEN" && !record.reviewed && record.changedSinceReview && record.sinceReview;
+    if (since?.url) {
+        const text = since.forcePushed ? "Force-pushed since your review"
+            : since.commits ? `${since.commits} new commit${since.commits === 1 ? "" : "s"} since your review`
+                : "View changes since your review";
+        const line = node("div", "pr-since");
+        const anchor = link(text, since.url, "Link--secondary");
+        anchor.title = since.forcePushed ? "Compare your reviewed commit with the current head on GitHub" : "Open only these changes on GitHub";
+        line.append(anchor);
+        pr.append(line);
+    }
     if (record.priority) {
         const badges = node("div", "queue-badges");
         badges.append(badge("Priority re-review", "Label--accent"));
@@ -341,8 +353,7 @@ function render(state, force = false) {
     const fingerprint = JSON.stringify(state);
     if (!force && rendered === fingerprint) return;
     rendered = fingerprint;
-    $("auto-archive").checked = state.autoArchive === true;
-    $("auto-archive").disabled = false;
+    $("settings-open").disabled = false;
     const filter = $("filter").value.trim().toLowerCase();
     renderRefreshed();
     $("warnings").hidden = !state.errors.length;
@@ -634,7 +645,7 @@ function renderOrbs(state, waiting) {
 
 async function act(path, data, control) {
     if (busy || drag) return;
-    const feedbackId = path === "auto-archive" ? "archive-feedback" : "feedback";
+    const feedbackId = path === "settings" ? "settings-feedback" : "feedback";
     busy = true;
     updateVersion++;
     if (control && path !== "position") control.disabled = true;
@@ -642,8 +653,10 @@ async function act(path, data, control) {
         refreshing = true;
         renderRefreshed();
     }
+    let ok = false;
     try {
         const updated = await request(path, data);
+        ok = true;
         render(updated, true);
         if (updated.warnings?.length) showFeedback(updated.warnings.join(" "), true, feedbackId);
         else if (!$(feedbackId).hidden) showFeedback("", false, feedbackId);
@@ -657,6 +670,14 @@ async function act(path, data, control) {
         busy = false;
         renderRefreshed();
     }
+    return ok;
+}
+
+function fillSettings() {
+    const settings = openedSettings = current.settings;
+    $("auto-archive").checked = settings.autoArchive;
+    $("storybook-links").checked = settings.storybookLinks;
+    $("review-instructions").value = settings.reviewInstructions;
 }
 
 async function load() {
@@ -674,20 +695,34 @@ async function load() {
 }
 
 $("how-open").addEventListener("click", () => $("how").showModal());
-$("auto-archive").addEventListener("change", event => {
-    const control = event.currentTarget;
+$("settings-open").addEventListener("click", () => {
+    fillSettings();
+    showFeedback("", false, "settings-feedback");
+    $("settings").showModal();
+});
+$("settings-form").addEventListener("submit", async event => {
+    event.preventDefault();
     if (busy || drag) {
-        control.checked = current?.autoArchive === true;
-        showFeedback("The queue is busy. Try again shortly.", true, "archive-feedback");
-    } else {
-        act("auto-archive", { enabled: control.checked }, control);
+        showFeedback("The queue is busy. Try again shortly.", true, "settings-feedback");
+        return;
     }
+    const edits = {
+        autoArchive: $("auto-archive").checked,
+        storybookLinks: $("storybook-links").checked,
+        reviewInstructions: $("review-instructions").value,
+    };
+    const changes = Object.fromEntries(Object.entries(edits).filter(([key, value]) => value !== openedSettings[key]));
+    if (!Object.keys(changes).length || await act("settings", changes, $("settings-save"))) $("settings").close();
 });
-$("how-close").addEventListener("click", () => $("how").close());
-$("how").addEventListener("click", event => {
-    const box = event.currentTarget.getBoundingClientRect();
-    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) event.currentTarget.close();
-});
+for (const [dialog, ...closers] of [["how", "how-close"], ["settings", "settings-close", "settings-cancel"]]) {
+    for (const closer of closers) $(closer).addEventListener("click", () => $(dialog).close());
+    if (dialog !== "how") continue;
+    $(dialog).addEventListener("click", event => {
+        if (event.target !== event.currentTarget) return;
+        const box = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) event.currentTarget.close();
+    });
+}
 $("filter").addEventListener("input", () => { if (current) render(current, true); });
 $("view-list").addEventListener("click", () => selectView("list"));
 $("view-board").addEventListener("click", () => selectView("board"));

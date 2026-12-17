@@ -84,7 +84,7 @@
                 </div>
             </div>
         </div>
-        <footer class="color-fg-muted"><button type="button" class="btn-link Link--secondary queue-how-link" id="how-open" aria-haspopup="dialog">How this works</button> · <a class="Link--secondary" href="https://github.com/pablonete/revisioner" target="_blank" rel="noopener noreferrer">Revisioner on GitHub</a> · Built with <span class="queue-love" role="img" aria-label="love">♥</span> by <a class="Link--secondary" href="https://github.com/pablonete" target="_blank" rel="noopener noreferrer">@pablonete</a></footer>
+        <footer class="color-fg-muted"><button type="button" class="btn-link Link--secondary queue-how-link" id="settings-open" aria-haspopup="dialog" disabled>Settings</button> · <button type="button" class="btn-link Link--secondary queue-how-link" id="how-open" aria-haspopup="dialog">How this works</button> · <a class="Link--secondary" href="https://github.com/pablonete/revisioner" target="_blank" rel="noopener noreferrer">Revisioner on GitHub</a> · Built with <span class="queue-love" role="img" aria-label="love">♥</span> by <a class="Link--secondary" href="https://github.com/pablonete" target="_blank" rel="noopener noreferrer">@pablonete</a></footer>
     </main>
     <dialog class="queue-how" id="how" aria-labelledby="how-title">
         <div class="queue-how-head">
@@ -148,11 +148,40 @@
             <li><strong>Done</strong>
                 <ul>
                     <li>When a PR is merged or closed it moves to <strong>Closed</strong>. By default, its local review session is left alone.</li>
-                    <li><label><input id="auto-archive" type="checkbox" disabled> Automatically archive eligible linked local review sessions on refresh</label>. Applies to already-closed PRs too. Copilot still checks the exact PR and session and respects app safeguards.</li>
+                    <li>To archive linked review sessions automatically, enable it in <strong>Settings</strong>.</li>
                 </ul>
             </li>
         </ol>
-        <p id="archive-feedback" role="status" hidden></p>
+    </dialog>
+    <dialog class="queue-how queue-settings" id="settings" aria-labelledby="settings-title">
+        <form id="settings-form" method="dialog">
+            <div class="queue-how-head">
+                <h2 id="settings-title">Settings</h2>
+                <button type="button" class="btn-octicon queue-how-close" id="settings-close" aria-label="Close">✕</button>
+            </div>
+            <p id="settings-feedback" role="status" hidden></p>
+            <fieldset>
+                <legend>Review sessions</legend>
+                <label for="review-instructions">Custom review instructions</label>
+                <textarea class="form-control" id="review-instructions" maxlength="2000" rows="5" aria-describedby="review-instructions-note"></textarea>
+                <p class="note color-fg-muted" id="review-instructions-note">Sent to the PR's local review session when you click Review or Resume, and again after you change them. Up to 2,000 characters.</p>
+                <div class="form-checkbox">
+                    <label><input id="storybook-links" type="checkbox" aria-describedby="storybook-links-note"> Storybook for UI PRs</label>
+                    <p class="note color-fg-muted" id="storybook-links-note">Ask the review session to find the PR's deployed Storybook, link to the most significant stories, and open one.</p>
+                </div>
+            </fieldset>
+            <fieldset>
+                <legend>Closed PRs</legend>
+                <div class="form-checkbox">
+                    <label><input id="auto-archive" type="checkbox" aria-describedby="auto-archive-note"> Automatically archive eligible linked local review sessions on refresh</label>
+                    <p class="note color-fg-muted" id="auto-archive-note">Applies to already-closed PRs too. Copilot still checks the exact PR and session and respects app safeguards.</p>
+                </div>
+            </fieldset>
+            <div class="queue-settings-actions">
+                <button type="button" class="btn" id="settings-cancel">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="settings-save">Save</button>
+            </div>
+        </form>
     </dialog>
 </body>
 </html>

@@ -18,6 +18,7 @@ const fields = `
         nodes { url submittedAt state commit { oid } }
     }
     commits(last:1) { nodes { commit { oid statusCheckRollup { state } } } }
+    reviewCommits: commits(last:100) { nodes { commit { oid } } }
 `;
 
 async function gh(path, ...args) {
@@ -152,8 +153,39 @@ async function checkContexts(pr, info) {
     return checks;
 }
 
-async function details(pr, info, login, watch) {
+export function lastReviewOf(info) {
+    return info.reviews.filter(r => r.commit?.oid)
+        .sort((a, b) => stamp(b.submittedAt) - stamp(a.submittedAt))[0];
+}
+
+export function sinceReviewLink(pr, from, to, status, commits) {
+    if (status === "ahead") {
+        const index = commits.indexOf(from);
+        const count = index < 0 || commits.at(-1) !== to ? undefined : commits.length - index - 1;
+        return { from, to, commits: count, url: `https://github.com/${pr.owner}/${pr.repo}/pull/${pr.number}/files/${from}..${to}` };
+    }
+    if (status === "diverged" || status === "behind") {
+        return { from, to, forcePushed: true, url: `https://github.com/${pr.owner}/${pr.repo}/compare/${from}..${to}` };
+    }
+    return undefined;
+}
+
+async function sinceReview(pr, info, cached) {
+    const from = lastReviewOf(info)?.commit.oid;
+    const to = info.headRefOid;
+    if (info.state !== "OPEN" || !from || !to || from === to) return undefined;
+    const status = cached?.from === from && cached.to === to
+        ? (cached.forcePushed ? "diverged" : "ahead")
+        : (await gh(`repos/${pr.owner}/${pr.repo}/compare/${from}...${to}?per_page=1`)).status;
+    return sinceReviewLink(pr, from, to, status, info.reviewCommits.nodes.map(node => node.commit.oid));
+}
+
+async function details(pr, info, login, watch, cachedSince) {
     const errors = [];
+    let since;
+    try {
+        since = await sinceReview(pr, info, cachedSince);
+    } catch (error) { errors.push(`${pr.key} changes since review: ${error.message}`); }
     const rollup = info.checkCommit?.statusCheckRollup?.state;
     let ci = checkStatus(rollup);
     if (info.state === "OPEN" && (failedRollup(rollup) || pendingRollup(rollup))) {
@@ -181,7 +213,7 @@ async function details(pr, info, login, watch) {
                 stamp(c.created_at) > stamp(watch.baselineAt));
         } catch (error) { errors.push(`${pr.key} review replies: ${error.message}`); }
     }
-    return { ci, events, replies, errors };
+    return { ci, events, replies, errors, since };
 }
 
 function authorInfo(author) {
@@ -236,8 +268,7 @@ function merge(state, pr, info, extra, now, discovered, notify = true) {
         }
     }
     const reviewed = Boolean(currentReview);
-    const lastReview = info.reviews.filter(r => r.commit?.oid && r.state !== "DISMISSED")
-        .sort((a, b) => stamp(b.submittedAt) - stamp(a.submittedAt))[0];
+    const lastReview = lastReviewOf(info);
     const whenReview = extra.events?.filter(e => e.event.startsWith("review_")).at(-1);
     const whenAssign = extra.events?.filter(e => ["assigned", "unassigned"].includes(e.event)).at(-1);
     const waitKind = info.direct ? "request" : info.assigned ? "assignment" : undefined;
@@ -248,7 +279,7 @@ function merge(state, pr, info, extra, now, discovered, notify = true) {
         draft: info.isDraft, queued: Boolean(info.mergeQueueEntry), head: info.headRefOid, direct: info.direct, assigned: info.assigned, reviewed,
         reviewState: currentReview?.state, changedSinceReview: Boolean(lastReview && lastReview.commit.oid !== info.headRefOid),
         closedAt: info.closedAt, mergedAt: info.mergedAt,
-        reviewDecision: info.reviewDecision, mergeState: info.mergeStateStatus, ci: extra.ci, liveAt: now,
+        reviewDecision: info.reviewDecision, mergeState: info.mergeStateStatus, ci: extra.ci, sinceReview: extra.since, liveAt: now,
     });
     if (extra.events || !waitKind || record.waitKind !== waitKind) {
         record.waitKind = waitKind;
@@ -322,7 +353,7 @@ export async function syncQueue(store) {
     const results = await mapLimited([...tracked.values()], async pr => {
         try {
             const info = await readPR(pr, login);
-            const extra = await details(pr, info, login, initial.records[pr.key]?.watch);
+            const extra = await details(pr, info, login, initial.records[pr.key]?.watch, initial.records[pr.key]?.sinceReview);
             return { pr, info, extra };
         } catch (error) {
             return { pr, error: `${pr.key}: ${error.message}` };
@@ -352,7 +383,7 @@ export async function addManual(store, url) {
     const initial = await store.read();
     const login = await identity(initial.login);
     const info = await readPR(pr, login);
-    const extra = await details(pr, info, login);
+    const extra = await details(pr, info, login, undefined, initial.records[pr.key]?.sinceReview);
     const now = new Date().toISOString();
     return store.update(state => {
         if (state.login && !loginIs({ login: state.login }, login)) throw new Error("The queue account changed; try again.");
