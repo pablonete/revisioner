@@ -1,10 +1,11 @@
-# PR review queue specification
+# Revisioner specification
 
-The PR review queue is a personal Copilot canvas for tracking GitHub.com pull requests. **List** is for scanning and triage. **Canvas** is for arranging the same PRs spatially and seeing dependencies. Neither view changes GitHub by itself.
+Revisioner is a personal pull request queue for GitHub.com. **List** is for scanning and triage. **Board** is for arranging the same PRs spatially and seeing dependencies. Neither view changes GitHub by itself.
 
 ## Shared behavior
 
-- The header contains Refresh, the time since the last sync, a **List | Canvas** toggle, and a filter. The toggle sits immediately before the filter on the same line, even when the controls wrap below the title on a narrow panel.
+- The header contains Refresh, the time since the last sync, a **List | Board** toggle, and a filter. The toggle sits immediately before the filter on the same line, even when the controls wrap below the title on a narrow panel.
+- Status and wait indicators stay in a single horizontal row in both views, including compact Board cards.
 - Refresh reads GitHub and updates the local queue. While a refresh is running, its icon animates and progress replaces the relative timestamp without shifting the list. Partial results show a warning; affected records may be stale.
 - The case-insensitive filter matches title, repository, PR number, author, and status text. Filtering does not change placement, coordinates, or counts.
 - **Active** shows a green pill for PRs waiting for the user, followed by `of N` for the total. **Ignore** and **Closed** show totals in neutral pills. Reviewed PRs can remain Active without counting as waiting.
@@ -17,7 +18,7 @@ The PR review queue is a personal Copilot canvas for tracking GitHub.com pull re
 - Expand **History** on a row to see recorded events. A current review strikes through the title unless the PR needs priority re-review.
 - Active and Ignore sort priority re-reviews first, then unreviewed before reviewed, then oldest known wait first. Closed sorts newest closures first.
 
-## Canvas
+## Board
 
 ```text
 +--------------------------------+------------+

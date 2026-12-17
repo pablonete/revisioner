@@ -101,12 +101,12 @@ export function sectionOf(record, now = Date.now()) {
 
 function validateCanvasCoordinates(x, y) {
     if (![x, y].every(value => Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000)) {
-        throw new Error("Invalid canvas coordinates.");
+        throw new Error("Invalid board coordinates.");
     }
 }
 
 export function saveCanvasLayout(store, { positions }) {
-    if (!Array.isArray(positions) || !positions.length) throw new Error("Expected canvas positions.");
+    if (!Array.isArray(positions) || !positions.length) throw new Error("Expected board positions.");
     return store.update(state => {
         const now = Date.now();
         for (const { key, section, x, y } of positions) {
@@ -125,7 +125,7 @@ export function saveCanvasPosition(store, { url, section, x, y }) {
     return store.update(state => {
         const record = state.records[key];
         if (!record || sectionOf(record) !== section) {
-            throw new Error("The PR is no longer in this canvas area. Refresh the queue before moving it.");
+            throw new Error("The PR is no longer in this board area. Refresh the queue before moving it.");
         }
         const layer = Object.values(state.records).reduce(
             (highest, item) => Math.max(highest, item.canvasPositions?.[section]?.layer ?? 0), 0);
@@ -134,7 +134,7 @@ export function saveCanvasPosition(store, { url, section, x, y }) {
 }
 
 export function saveCanvasDependencies(store, { dependencies }) {
-    if (!Array.isArray(dependencies) || dependencies.length > 40) throw new Error("Invalid canvas dependencies.");
+    if (!Array.isArray(dependencies) || dependencies.length > 40) throw new Error("Invalid board dependencies.");
     return store.update(state => {
         const graph = new Map();
         const edges = dependencies.map(({ before, after, reason }) => {
@@ -151,7 +151,7 @@ export function saveCanvasDependencies(store, { dependencies }) {
         const visiting = new Set();
         const visited = new Set();
         function visit(key) {
-            if (visiting.has(key)) throw new Error("Canvas dependencies cannot form a cycle.");
+            if (visiting.has(key)) throw new Error("Board dependencies cannot form a cycle.");
             if (visited.has(key)) return;
             visiting.add(key);
             for (const next of graph.get(key) ?? []) visit(next);

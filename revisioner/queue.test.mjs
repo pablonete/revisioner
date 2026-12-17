@@ -60,8 +60,8 @@ test("canvas positions survive reloads and follow the PR's queue area", async t 
     await saveCanvasPosition(store, active);
     await saveCanvasPosition(store, { ...active, url: other });
     await store.update(state => { state.records[key].state = "MERGED"; });
-    await assert.rejects(saveCanvasPosition(store, active), /no longer in this canvas area/);
-    await assert.rejects(async () => saveCanvasPosition(store, { ...active, x: -1 }), /Invalid canvas coordinates/);
+    await assert.rejects(saveCanvasPosition(store, active), /no longer in this board area/);
+    await assert.rejects(async () => saveCanvasPosition(store, { ...active, x: -1 }), /Invalid board coordinates/);
     await saveCanvasPosition(store, { url, section: "closed", x: 8, y: 10 });
     const { records } = await createStore(dir).read();
     assert.deepEqual(records[key].canvasPositions, {

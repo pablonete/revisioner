@@ -255,7 +255,10 @@ function prDetails(record, section, tag = "td") {
 
 function prAuthor(record, section, tag = "td") {
     const author = node(tag);
-    const profile = node("span", "pr-author", record.author?.label || "Unknown");
+    const profile = node("span", "pr-author");
+    const name = node("span", "pr-author-name", record.author?.label || "Unknown");
+    name.title = name.textContent;
+    profile.append(name);
     if (record.author?.avatarUrl?.startsWith("https://avatars.githubusercontent.com/")) {
         const avatar = node("img", "avatar circle");
         avatar.alt = "";
@@ -357,7 +360,7 @@ function render(state, force = false) {
         }
     }
     renderOrbs(state, active);
-    if (view === "canvas") {
+    if (view === "board") {
         renderBoard(state.sections, filter);
         return;
     }
@@ -436,7 +439,7 @@ function dependencyLayer() {
 }
 
 function layoutBoard() {
-    if (view !== "canvas" || drag || !$("board-active").clientWidth) return;
+    if (view !== "board" || drag || !$("board-active").clientWidth) return;
     const positions = [];
     const initialized = current?.canvasLayoutInitialized;
     const sizes = [...document.querySelectorAll(".queue-zone-cards")].map(zone => {
@@ -509,7 +512,7 @@ function makeCard(record, section, filter) {
     card.dataset.key = record.key;
     card.tabIndex = 0;
     card.setAttribute("aria-label", record.title || record.key);
-    card.setAttribute("aria-describedby", "canvas-hint");
+    card.setAttribute("aria-describedby", "board-hint");
     card.append(prDetails(record, section, "div"), prAuthor(record, section, "div"), actions(record, section, "div"));
     card.classList.toggle("queue-card-filtered", !matchesFilter(record, filter));
     const saved = record.canvasPositions?.[section];
@@ -592,7 +595,7 @@ function placeBoardCards() {
     if (positions?.length) {
         const snapshot = current;
         queueMicrotask(() => {
-            if (snapshot === current && view === "canvas") act("layout", { positions });
+            if (snapshot === current && view === "board") act("layout", { positions });
         });
     }
 }
@@ -601,9 +604,9 @@ function selectView(next) {
     if (drag || view === next) return;
     view = next;
     $("view-list").setAttribute("aria-pressed", String(next === "list"));
-    $("view-canvas").setAttribute("aria-pressed", String(next === "canvas"));
+    $("view-board").setAttribute("aria-pressed", String(next === "board"));
     $("queue-list").hidden = next !== "list";
-    $("queue-board").hidden = next !== "canvas";
+    $("queue-board").hidden = next !== "board";
     if (current) render(current, true);
 }
 
@@ -687,10 +690,10 @@ $("how").addEventListener("click", event => {
 });
 $("filter").addEventListener("input", () => { if (current) render(current, true); });
 $("view-list").addEventListener("click", () => selectView("list"));
-$("view-canvas").addEventListener("click", () => selectView("canvas"));
+$("view-board").addEventListener("click", () => selectView("board"));
 for (const zone of document.querySelectorAll("details.queue-zone")) {
     zone.addEventListener("toggle", () => {
-        if (current && view === "canvas") placeBoardCards();
+        if (current && view === "board") placeBoardCards();
     });
 }
 const boardResize = new ResizeObserver(layoutBoard);

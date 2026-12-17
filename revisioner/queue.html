@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>PR review queue</title>
+    <title>Revisioner</title>
     <link rel="stylesheet" href="primer.css">
     <link rel="stylesheet" href="queue.css">
     <script defer src="queue.js"></script>
@@ -19,7 +19,7 @@
         <header class="queue-header">
             <div class="queue-heading">
                 <div class="queue-title">
-                    <h1>PR review queue</h1>
+                    <h1>Revisioner</h1>
                     <button type="button" class="queue-refresh" id="refresh" aria-label="Refresh from GitHub" title="Refresh from GitHub">
                         <span class="queue-octicon" aria-hidden="true"></span>
                     </button>
@@ -29,7 +29,7 @@
             <div class="queue-header-controls">
                 <div class="queue-view-toggle BtnGroup" role="group" aria-label="Queue view">
                     <button type="button" class="btn btn-sm BtnGroup-item" id="view-list" aria-pressed="true" aria-controls="queue-list">List</button>
-                    <button type="button" class="btn btn-sm BtnGroup-item" id="view-canvas" aria-pressed="false" aria-controls="queue-board">Canvas</button>
+                    <button type="button" class="btn btn-sm BtnGroup-item" id="view-board" aria-pressed="false" aria-controls="queue-board">Board</button>
                 </div>
                 <input class="form-control queue-filter" id="filter" type="search" placeholder="Filter by title, repo, PR, author" aria-label="Filter by title, repo, PR, author">
             </div>
@@ -62,8 +62,8 @@
         </details>
         </div>
         <div id="queue-board" hidden>
-            <p class="queue-board-hint color-fg-muted" id="canvas-hint">Drag a card or focus it and use the arrow keys to move it. Dashed arrows point to the prerequisite PR.</p>
-            <div class="queue-board-scroll" tabindex="0" role="region" aria-label="PR canvas">
+            <p class="queue-board-hint color-fg-muted" id="board-hint">Drag a card or focus it and use the arrow keys to move it. Dashed arrows point to the prerequisite PR.</p>
+            <div class="queue-board-scroll" tabindex="0" role="region" aria-label="PR board">
                 <div class="queue-board-grid">
                     <section class="queue-zone" aria-labelledby="board-active-title">
                         <h2 class="queue-zone-title" id="board-active-title">Active <span class="Counter queue-pill queue-pill-active" id="board-active-wait" title="Waiting for your review">0</span><span class="queue-of color-fg-muted" id="board-active-of"></span></h2>
@@ -130,7 +130,7 @@
                 <ul>
                     <li><strong>Active</strong> is your to-do list; the green pill counts PRs waiting for you.</li>
                     <li>Move PRs you won't review to <strong>Ignore</strong>; move them back any time.</li>
-                    <li>Switch to <strong>Canvas</strong> to arrange or overlap cards within their area. Your positions are saved locally.</li>
+                    <li>Switch to <strong>Board</strong> to arrange or overlap cards within their area. Your positions are saved locally.</li>
                 </ul>
             </li>
             <li><strong>Review</strong>
