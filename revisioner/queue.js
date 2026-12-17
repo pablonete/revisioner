@@ -249,7 +249,8 @@ function prDetails(record, section, tag = "td") {
     const since = record.state === "OPEN" && !record.reviewed && record.changedSinceReview && record.sinceReview;
     if (since?.url) {
         const text = since.forcePushed ? "Force-pushed since your review"
-            : `${since.commits} new commit${since.commits === 1 ? "" : "s"} since your review`;
+            : since.commits ? `${since.commits} new commit${since.commits === 1 ? "" : "s"} since your review`
+                : "View changes since your review";
         const line = node("div", "pr-since");
         const anchor = link(text, since.url, "Link--secondary");
         anchor.title = since.forcePushed ? "Compare your reviewed commit with the current head on GitHub" : "Open only these changes on GitHub";
@@ -715,6 +716,7 @@ $("settings-form").addEventListener("submit", async event => {
 });
 for (const [dialog, ...closers] of [["how", "how-close"], ["settings", "settings-close", "settings-cancel"]]) {
     for (const closer of closers) $(closer).addEventListener("click", () => $(dialog).close());
+    if (dialog !== "how") continue;
     $(dialog).addEventListener("click", event => {
         if (event.target !== event.currentTarget) return;
         const box = event.currentTarget.getBoundingClientRect();

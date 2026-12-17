@@ -182,11 +182,13 @@ test("review click waits for the matching handoff before showing Resume and reus
 
 test("new commits since your review link to the partial PR diff, or a compare after a force-push", () => {
     const pr = parsePR(url);
-    assert.deepEqual(sinceReviewLink(pr, "aaa", "bbb", { status: "ahead", ahead_by: 3 }),
-        { from: "aaa", to: "bbb", commits: 3, url: "https://github.com/example/widgets/pull/42/files/aaa..bbb" });
-    assert.deepEqual(sinceReviewLink(pr, "aaa", "bbb", { status: "diverged", ahead_by: 2, behind_by: 1 }),
+    assert.deepEqual(sinceReviewLink(pr, "aaa", "bbb", "ahead", ["old", "aaa", "bbb"]),
+        { from: "aaa", to: "bbb", commits: 1, url: "https://github.com/example/widgets/pull/42/files/aaa..bbb" });
+    assert.deepEqual(sinceReviewLink(pr, "aaa", "bbb", "ahead", ["bbb"]),
+        { from: "aaa", to: "bbb", commits: undefined, url: "https://github.com/example/widgets/pull/42/files/aaa..bbb" });
+    assert.deepEqual(sinceReviewLink(pr, "aaa", "bbb", "diverged", ["bbb"]),
         { from: "aaa", to: "bbb", forcePushed: true, url: "https://github.com/example/widgets/compare/aaa..bbb" });
-    assert.equal(sinceReviewLink(pr, "aaa", "bbb", { status: "identical" }), undefined);
+    assert.equal(sinceReviewLink(pr, "aaa", "bbb", "identical", []), undefined);
 });
 
 test("the last reviewed commit remains the comparison baseline when approval is dismissed", () => {

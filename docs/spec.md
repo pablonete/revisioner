@@ -11,7 +11,7 @@ Revisioner is a personal pull request queue for GitHub.com. **List** is for scan
 - **Active** shows a green pill for PRs waiting for the user, followed by `of N` for the total. **Ignore** and **Closed** show totals in neutral pills. Reviewed PRs can remain Active without counting as waiting.
 - **How this works** opens an in-panel guide with numbered steps and a workflow diagram.
 - **Settings** opens an in-panel dialog with custom review instructions, the **Storybook for UI PRs** option, and automatic session archiving. Changes apply when saved.
-- When newer commits need review, the PR links to the changes since the user's last reviewed revision on GitHub, even if the approval was dismissed: the PR's partial diff (`/pull/N/files/<reviewed>..<head>`) with the new commit count, or a compare view when the branch was force-pushed. The link opens in the browser, not in a local review session.
+- When newer commits need review, the PR links to the changes since the user's last reviewed revision on GitHub, even if the approval was dismissed: the PR's partial diff (`/pull/N/files/<reviewed>..<head>`), or a compare view when the branch was force-pushed. The row counts only PR commits and omits the count if the reviewed commit is outside the returned list. The link opens in the browser, not in a local review session.
 
 ## List
 

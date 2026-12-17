@@ -18,6 +18,7 @@ const fields = `
         nodes { url submittedAt state commit { oid } }
     }
     commits(last:1) { nodes { commit { oid statusCheckRollup { state } } } }
+    reviewCommits: commits(last:100) { nodes { commit { oid } } }
 `;
 
 async function gh(path, ...args) {
@@ -157,11 +158,13 @@ export function lastReviewOf(info) {
         .sort((a, b) => stamp(b.submittedAt) - stamp(a.submittedAt))[0];
 }
 
-export function sinceReviewLink(pr, from, to, comparison) {
-    if (comparison.status === "ahead") {
-        return { from, to, commits: comparison.ahead_by, url: `https://github.com/${pr.owner}/${pr.repo}/pull/${pr.number}/files/${from}..${to}` };
+export function sinceReviewLink(pr, from, to, status, commits) {
+    if (status === "ahead") {
+        const index = commits.indexOf(from);
+        const count = index < 0 || commits.at(-1) !== to ? undefined : commits.length - index - 1;
+        return { from, to, commits: count, url: `https://github.com/${pr.owner}/${pr.repo}/pull/${pr.number}/files/${from}..${to}` };
     }
-    if (comparison.status === "diverged" || comparison.status === "behind") {
+    if (status === "diverged" || status === "behind") {
         return { from, to, forcePushed: true, url: `https://github.com/${pr.owner}/${pr.repo}/compare/${from}..${to}` };
     }
     return undefined;
@@ -171,17 +174,18 @@ async function sinceReview(pr, info, cached) {
     const from = lastReviewOf(info)?.commit.oid;
     const to = info.headRefOid;
     if (info.state !== "OPEN" || !from || !to || from === to) return undefined;
-    if (cached?.from === from && cached.to === to) return cached;
-    try {
-        return sinceReviewLink(pr, from, to, await gh(`repos/${pr.owner}/${pr.repo}/compare/${from}...${to}?per_page=1`));
-    } catch {
-        return undefined;
-    }
+    const status = cached?.from === from && cached.to === to
+        ? (cached.forcePushed ? "diverged" : "ahead")
+        : (await gh(`repos/${pr.owner}/${pr.repo}/compare/${from}...${to}?per_page=1`)).status;
+    return sinceReviewLink(pr, from, to, status, info.reviewCommits.nodes.map(node => node.commit.oid));
 }
 
 async function details(pr, info, login, watch, cachedSince) {
     const errors = [];
-    const since = await sinceReview(pr, info, cachedSince);
+    let since;
+    try {
+        since = await sinceReview(pr, info, cachedSince);
+    } catch (error) { errors.push(`${pr.key} changes since review: ${error.message}`); }
     const rollup = info.checkCommit?.statusCheckRollup?.state;
     let ci = checkStatus(rollup);
     if (info.state === "OPEN" && (failedRollup(rollup) || pendingRollup(rollup))) {
