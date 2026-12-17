@@ -4,7 +4,7 @@
   "canvases": [
     {
       "id": "pr-review-queue",
-      "displayName": "PR review queue",
+      "displayName": "Revisioner",
       "description": "View and manage your personal GitHub pull request review queue, history, and local review sessions.",
       "actions": [
         {
