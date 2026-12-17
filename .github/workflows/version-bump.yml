@@ -1,0 +1,37 @@
+name: Revisioner version bump
+
+on:
+  pull_request:
+    paths:
+      - 'revisioner/**'
+
+permissions:
+  contents: read
+
+jobs:
+  version-bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Require a version bump
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          node --input-type=module <<'JS'
+          import { execFileSync } from "node:child_process";
+          import { readFileSync } from "node:fs";
+          import { checkVersionBump } from "./revisioner/version.mjs";
+
+          const path = "revisioner/version.json";
+          const base = process.env.BASE_SHA;
+          const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
+          const baseSource = git("ls-tree", base, "--", path) ? git("show", `${base}:${path}`) : undefined;
+          checkVersionBump(readFileSync(path, "utf8"), baseSource);
+          JS
