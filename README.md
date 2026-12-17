@@ -18,9 +18,31 @@ The best usage is having a top coordinator session with Revisioner open, and eve
 
 You'll need a GitHub Copilot desktop app that supports canvas extensions. Use a local session with extensions allowed. Install the [GitHub CLI](https://cli.github.com/) (`gh`) and sign it in to the GitHub.com account whose queue you want to use: `gh auth login --hostname github.com`.
 
-1. In Copilot chat, ask: **“Install the Revisioner canvas extension for my user from `https://github.com/pablonete/revisioner/tree/main/revisioner`.”** Use the [extension folder URL](https://github.com/pablonete/revisioner/tree/main/revisioner), not the repository homepage. User scope makes it available across local projects.
+1. Install Revisioner from a git clone so you can update it later. In a terminal (macOS or Linux):
+
+   ```bash
+   EXT="${COPILOT_HOME:-$HOME/.copilot}/extensions"
+   git clone --branch main https://github.com/pablonete/revisioner.git "$EXT/.revisioner-src"
+   ln -s .revisioner-src/revisioner "$EXT/pr-review-queue"
+   ```
+
+   Then ask Copilot to **“reload extensions”**. The extension folder must be named `pr-review-queue`; that name is the extension's ID, and your queue data is keyed to it. The clone is hidden from extension discovery by its leading dot. Keep it on `main` and don't develop in it: whatever it has checked out is what runs.
+
+   If you'd rather not keep a clone, ask in Copilot chat instead: **“Install the extension from `https://github.com/pablonete/revisioner/tree/main/revisioner` for my user, named `pr-review-queue`.”** This copies the current version, and you'll need to repeat it to update.
 2. Ask **“Open Revisioner”**, then click **Refresh**. Revisioner discovers open PRs that directly request your review or are assigned to you, excluding your own PRs.
 3. Use **Review** or **Resume** to open or focus the matching local Copilot session. If no session exists, the PR's repository must already be configured in Copilot before Revisioner can open one. You still decide what to submit on GitHub.
+
+## Update
+
+Updates are something you run, not something the extension does to itself. For a clone install:
+
+```bash
+git -C "${COPILOT_HOME:-$HOME/.copilot}/extensions/.revisioner-src" pull --ff-only
+```
+
+Then ask Copilot to **“reload extensions”**. For a copy install, repeat the chat install above with the same `pr-review-queue` name.
+
+To move a copy install to a clone, move `~/.copilot/extensions/pr-review-queue` somewhere outside `extensions/` as a backup, then follow step 1. Your queue data is stored separately and is unaffected.
 
 ## Make it yours
 
