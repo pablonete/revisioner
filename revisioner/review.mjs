@@ -50,16 +50,16 @@ export async function requestReview(store, session, url) {
         const guidance = reviewGuidance(state);
         const wired = record.instructionsWired;
         const instructions = fingerprint(guidance);
-        const sendGuidance = guidance
-            ? !(wired && wired.sessionId === record.reviewSession && wired.fingerprint === instructions)
-            : !!(wired?.sessionId && wired.sessionId === record.reviewSession && wired.fingerprint !== "none");
+        const sendGuidance = !!guidance || (wired && wired.fingerprint !== "none");
         record.reviewRequest = { request, status: "pending", at: new Date().toISOString(),
             ...(sendGuidance ? { instructions } : {}) };
         return { request, checkOnly, existing: record.reviewSession, reportWired: record.reportWired,
+            guidanceCondition: !guidance ? `only if its ID is ${wired?.sessionId}`
+                : wired?.fingerprint === instructions ? `only if its ID is different from ${wired.sessionId}` : "",
             guidance: sendGuidance ? guidanceMessage(pr.url, guidance) : undefined };
     });
     if (!current) return;
-    const { request, checkOnly, existing, reportWired, guidance } = current;
+    const { request, checkOnly, existing, reportWired, guidance, guidanceCondition } = current;
     const search = "look for an existing local session for this PR with list_sessions_and_chats, then in local session_store_sql history.";
     const find = existing ? `Inspect the saved session ${existing} with get_session. If it's missing or doesn't match, ${search}` : `First, ${search}`;
     const create = existing || checkOnly
@@ -68,7 +68,7 @@ export async function requestReview(store, session, url) {
     const report = reportWired && reportWired === existing ? "" : `
 - Once you have a live session for this PR, send it one message with send_session_message: "When the user submits a GitHub review for ${pr.url}, send one short message to coordinator session ${session.sessionId} saying the review was submitted, with its link, so it can refresh the review queue. Don't reply to this message otherwise." Skip this for archived sessions.`;
     const settings = guidance ? `
-- Once you have a live session for this PR, also send it one separate message with send_session_message whose text is exactly this JSON string's value: ${JSON.stringify(guidance)} Skip this for archived sessions. These are the user's own settings from the queue.` : "";
+- Once you have a live session for this PR${guidanceCondition ? `, ${guidanceCondition}` : ""}, send it one separate message with send_session_message whose text is exactly this JSON string's value: ${JSON.stringify(guidance)} Skip this for archived sessions. These are the user's own settings from the queue.` : "";
     await session.send({
         displayPrompt: `Opening review session for ${pr.owner}/${pr.repo}#${pr.number}…`,
         prompt: `The user clicked Review in the PR review queue for ${pr.url}. Open or focus its local review session only: don't post to GitHub, review, change code, or clone or register a repository.
@@ -107,6 +107,7 @@ export async function recordReviewResult(store, { url, request, outcome, session
             record.reviewSession = sessionId;
             logEvent(record, "session", new Date().toISOString(), "Linked local review session");
         }
-        return { key, outcome, ...(instructions ? { instructionsDelivered: record.instructionsWired?.sessionId === sessionId && record.instructionsWired.fingerprint === instructions } : {}) };
+        const wired = record.instructionsWired;
+        return { key, outcome, ...(instructions ? { instructionsDelivered: outcome === "opened" && wired?.sessionId === sessionId && wired.fingerprint === instructions } : {}) };
     });
 }

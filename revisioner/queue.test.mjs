@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createStore, ensureRecord, importMarkdown, newState, parsePR, saveCanvasDependencies, saveCanvasLayout, saveCanvasPosition, saveSettings, sectionOf, settingsOf } from "./store.mjs";
 import { recordReviewResult, requestReview, reviewStatus, storybookInstruction } from "./review.mjs";
-import { checkStatus, sinceReviewLink } from "./github.mjs";
+import { checkStatus, lastReviewOf, sinceReviewLink } from "./github.mjs";
 import { archiveRequests, archiveResult, archiveWork, dispatchArchives } from "./archive.mjs";
 
 const url = "https://github.com/example/widgets/pull/42";
@@ -189,6 +189,14 @@ test("new commits since your review link to the partial PR diff, or a compare af
     assert.equal(sinceReviewLink(pr, "aaa", "bbb", { status: "identical" }), undefined);
 });
 
+test("the last reviewed commit remains the comparison baseline when approval is dismissed", () => {
+    const reviews = [
+        { submittedAt: "2026-03-01T10:00:00Z", state: "COMMENTED", commit: { oid: "aaa" } },
+        { submittedAt: "2026-03-01T11:00:00Z", state: "DISMISSED", commit: { oid: "bbb" } },
+    ];
+    assert.equal(lastReviewOf({ reviews }).commit.oid, "bbb");
+});
+
 test("settings keep the saved archive preference and validate review instructions", async t => {
     const store = await localStore(t);
     await store.update(state => { state.autoArchive = true; });
@@ -207,10 +215,10 @@ test("review settings reach the review session once per change and only after a 
     const sent = [];
     const session = { sessionId: "coordinator-1", send: async ({ prompt }) => sent.push(prompt) };
     const sessionId = "00000000-0000-4000-8000-000000000001";
-    const click = async (delivered = true) => {
+    const click = async (delivered = true, resolvedSessionId = sessionId) => {
         await requestReview(store, session, url);
         const { request } = (await store.read()).records[key].reviewRequest;
-        return recordReviewResult(store, { url, request, outcome: "opened", sessionId,
+        return recordReviewResult(store, { url, request, outcome: "opened", sessionId: resolvedSessionId,
             ...(sent.at(-1).includes("instructionsDelivered") ? { instructionsDelivered: delivered } : {}) });
     };
     await click();
@@ -221,13 +229,16 @@ test("review settings reach the review session once per change and only after a 
     assert.ok(sent[1].includes(message.slice(1, -1)));
     assert.ok(sent[1].includes("send_session_message"));
     assert.deepEqual(await click(), { key, outcome: "opened", instructionsDelivered: true });
-    await click();
-    assert.ok(!sent[3].includes("Revisioner review settings"));
+    await click(false);
+    assert.ok(sent[3].includes(`only if its ID is different from ${sessionId}`));
+    const replacement = "00000000-0000-4000-8000-000000000002";
+    assert.deepEqual(await click(true, replacement), { key, outcome: "opened", instructionsDelivered: true });
+    assert.ok(sent[4].includes(`only if its ID is different from ${sessionId}`) && sent[4].includes(message.slice(1, -1)));
     await saveSettings(store, { reviewInstructions: "", storybookLinks: false });
-    await click();
-    assert.ok(sent[4].includes("no longer apply"));
-    await click();
-    assert.ok(!sent[5].includes("Revisioner review settings"));
+    await click(true, replacement);
+    assert.ok(sent[5].includes("no longer apply") && sent[5].includes(`only if its ID is ${replacement}`));
+    await click(false, replacement);
+    assert.ok(!sent[6].includes("Revisioner review settings"));
     await assert.rejects(recordReviewResult(store, { url, request: (await store.read()).records[key].reviewRequest.request,
         outcome: "unavailable", instructionsDelivered: true }), /Invalid/);
 });
@@ -239,4 +250,7 @@ test("review settings are sent on the first Review click before any session is l
     const sent = [];
     await requestReview(store, { sessionId: "coordinator-1", send: async ({ prompt }) => sent.push(prompt) }, url);
     assert.ok(sent[0].includes("use open_pr_session") && sent[0].includes("Revisioner review settings"));
+    const { request } = (await store.read()).records[key].reviewRequest;
+    assert.deepEqual(await recordReviewResult(store, { url, request, outcome: "unconfigured", instructionsDelivered: false }),
+        { key, outcome: "unconfigured", instructionsDelivered: false });
 });

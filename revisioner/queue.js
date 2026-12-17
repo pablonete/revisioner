@@ -9,6 +9,7 @@ let reading = false;
 let view = "list";
 let drag;
 let updateVersion = 0;
+let openedSettings;
 const openHistory = new Set();
 const times = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -245,7 +246,7 @@ function prDetails(record, section, tag = "td") {
     const keyLine = node("div", "pr-key");
     keyLine.append(link(record.key, record.url, "Link--secondary"), copyButton(record));
     pr.append(heading, keyLine);
-    const since = record.state === "OPEN" && record.changedSinceReview && record.sinceReview;
+    const since = record.state === "OPEN" && !record.reviewed && record.changedSinceReview && record.sinceReview;
     if (since?.url) {
         const text = since.forcePushed ? "Force-pushed since your review"
             : `${since.commits} new commit${since.commits === 1 ? "" : "s"} since your review`;
@@ -351,6 +352,7 @@ function render(state, force = false) {
     const fingerprint = JSON.stringify(state);
     if (!force && rendered === fingerprint) return;
     rendered = fingerprint;
+    $("settings-open").disabled = false;
     const filter = $("filter").value.trim().toLowerCase();
     renderRefreshed();
     $("warnings").hidden = !state.errors.length;
@@ -671,11 +673,10 @@ async function act(path, data, control) {
 }
 
 function fillSettings() {
-    const settings = current?.settings;
-    $("auto-archive").checked = settings?.autoArchive === true;
-    $("storybook-links").checked = settings?.storybookLinks === true;
-    $("review-instructions").value = settings?.reviewInstructions ?? "";
-    $("settings-save").disabled = !settings;
+    const settings = openedSettings = current.settings;
+    $("auto-archive").checked = settings.autoArchive;
+    $("storybook-links").checked = settings.storybookLinks;
+    $("review-instructions").value = settings.reviewInstructions;
 }
 
 async function load() {
@@ -704,12 +705,13 @@ $("settings-form").addEventListener("submit", async event => {
         showFeedback("The queue is busy. Try again shortly.", true, "settings-feedback");
         return;
     }
-    const saved = await act("settings", {
+    const edits = {
         autoArchive: $("auto-archive").checked,
         storybookLinks: $("storybook-links").checked,
         reviewInstructions: $("review-instructions").value,
-    }, $("settings-save"));
-    if (saved) $("settings").close();
+    };
+    const changes = Object.fromEntries(Object.entries(edits).filter(([key, value]) => value !== openedSettings[key]));
+    if (!Object.keys(changes).length || await act("settings", changes, $("settings-save"))) $("settings").close();
 });
 for (const [dialog, ...closers] of [["how", "how-close"], ["settings", "settings-close", "settings-cancel"]]) {
     for (const closer of closers) $(closer).addEventListener("click", () => $(dialog).close());

@@ -153,7 +153,7 @@ async function checkContexts(pr, info) {
 }
 
 export function lastReviewOf(info) {
-    return info.reviews.filter(r => r.commit?.oid && r.state !== "DISMISSED")
+    return info.reviews.filter(r => r.commit?.oid)
         .sort((a, b) => stamp(b.submittedAt) - stamp(a.submittedAt))[0];
 }
 
