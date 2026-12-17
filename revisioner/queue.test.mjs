@@ -3,9 +3,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { createStore, ensureRecord, importMarkdown, newState, parsePR, saveCanvasDependencies, saveCanvasLayout, saveCanvasPosition, sectionOf } from "./store.mjs";
-import { recordReviewResult, requestReview, reviewStatus } from "./review.mjs";
-import { checkStatus } from "./github.mjs";
+import { createStore, ensureRecord, importMarkdown, newState, parsePR, saveCanvasDependencies, saveCanvasLayout, saveCanvasPosition, saveSettings, sectionOf, settingsOf } from "./store.mjs";
+import { recordReviewResult, requestReview, reviewStatus, storybookInstruction } from "./review.mjs";
+import { checkStatus, sinceReviewLink } from "./github.mjs";
 import { archiveRequests, archiveResult, archiveWork, dispatchArchives } from "./archive.mjs";
 
 const url = "https://github.com/example/widgets/pull/42";
@@ -178,4 +178,65 @@ test("review click waits for the matching handoff before showing Resume and reus
     assert.ok(!sent[1].includes("use open_pr_session"));
     assert.ok(!sent[1].includes("coordinator session"));
     await assert.rejects(recordReviewResult(store, { url, request, outcome: "opened", sessionId }), /no longer matches/);
+});
+
+test("new commits since your review link to the partial PR diff, or a compare after a force-push", () => {
+    const pr = parsePR(url);
+    assert.deepEqual(sinceReviewLink(pr, "aaa", "bbb", { status: "ahead", ahead_by: 3 }),
+        { from: "aaa", to: "bbb", commits: 3, url: "https://github.com/example/widgets/pull/42/files/aaa..bbb" });
+    assert.deepEqual(sinceReviewLink(pr, "aaa", "bbb", { status: "diverged", ahead_by: 2, behind_by: 1 }),
+        { from: "aaa", to: "bbb", forcePushed: true, url: "https://github.com/example/widgets/compare/aaa..bbb" });
+    assert.equal(sinceReviewLink(pr, "aaa", "bbb", { status: "identical" }), undefined);
+});
+
+test("settings keep the saved archive preference and validate review instructions", async t => {
+    const store = await localStore(t);
+    await store.update(state => { state.autoArchive = true; });
+    assert.deepEqual(settingsOf(await store.read()), { autoArchive: true, reviewInstructions: "", storybookLinks: false });
+    await saveSettings(store, { reviewInstructions: "  Focus on accessibility.  ", storybookLinks: true });
+    assert.deepEqual(settingsOf(await store.read()), { autoArchive: true, reviewInstructions: "Focus on accessibility.", storybookLinks: true });
+    await assert.rejects(saveSettings(store, { reviewInstructions: "x".repeat(2001) }), /up to 2000/);
+    await assert.rejects(saveSettings(store, { autoArchive: "yes" }), /Invalid settings/);
+    await assert.rejects(saveSettings(store, { other: true }), /Invalid settings/);
+    assert.equal((await store.read()).autoArchive, true);
+});
+
+test("review settings reach the review session once per change and only after a confirmed delivery", async t => {
+    const store = await localStore(t);
+    await store.update(state => ensureRecord(state, url));
+    const sent = [];
+    const session = { sessionId: "coordinator-1", send: async ({ prompt }) => sent.push(prompt) };
+    const sessionId = "00000000-0000-4000-8000-000000000001";
+    const click = async (delivered = true) => {
+        await requestReview(store, session, url);
+        const { request } = (await store.read()).records[key].reviewRequest;
+        return recordReviewResult(store, { url, request, outcome: "opened", sessionId,
+            ...(sent.at(-1).includes("instructionsDelivered") ? { instructionsDelivered: delivered } : {}) });
+    };
+    await click();
+    assert.ok(!sent[0].includes("Revisioner review settings"));
+    await saveSettings(store, { reviewInstructions: "Check \"error\" states.", storybookLinks: true });
+    assert.deepEqual(await click(false), { key, outcome: "opened", instructionsDelivered: false });
+    const message = JSON.stringify(`Custom review instructions from the user:\nCheck "error" states.\n\nUI PRs: ${storybookInstruction}`);
+    assert.ok(sent[1].includes(message.slice(1, -1)));
+    assert.ok(sent[1].includes("send_session_message"));
+    assert.deepEqual(await click(), { key, outcome: "opened", instructionsDelivered: true });
+    await click();
+    assert.ok(!sent[3].includes("Revisioner review settings"));
+    await saveSettings(store, { reviewInstructions: "", storybookLinks: false });
+    await click();
+    assert.ok(sent[4].includes("no longer apply"));
+    await click();
+    assert.ok(!sent[5].includes("Revisioner review settings"));
+    await assert.rejects(recordReviewResult(store, { url, request: (await store.read()).records[key].reviewRequest.request,
+        outcome: "unavailable", instructionsDelivered: true }), /Invalid/);
+});
+
+test("review settings are sent on the first Review click before any session is linked", async t => {
+    const store = await localStore(t);
+    await store.update(state => ensureRecord(state, url));
+    await saveSettings(store, { storybookLinks: true });
+    const sent = [];
+    await requestReview(store, { sessionId: "coordinator-1", send: async ({ prompt }) => sent.push(prompt) }, url);
+    assert.ok(sent[0].includes("use open_pr_session") && sent[0].includes("Revisioner review settings"));
 });

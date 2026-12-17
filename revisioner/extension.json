@@ -86,7 +86,8 @@
           "url": { "type": "string" },
           "request": { "type": "string" },
           "outcome": { "enum": ["opened", "archived", "choose", "unconfigured", "unavailable"] },
-          "sessionId": { "type": "string" }
+          "sessionId": { "type": "string" },
+          "instructionsDelivered": { "type": "boolean", "description": "True only when the review settings message requested by the handoff was accepted by send_session_message for this session." }
         }
       }
     }

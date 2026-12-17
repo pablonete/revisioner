@@ -26,13 +26,15 @@ You'll need a GitHub Copilot desktop app that supports canvas extensions. Use a 
 
 - **Add a PR:** Ask Copilot to add any PR URL to your review queue. This is useful for PRs that don't formally request your review.
 - **Record a dependency:** In the chat with Revisioner open, give Copilot both PR URLs and the reason one must land or deploy first, or ask Copilot to identify these dependencies for you.
-- **Archive linked review sessions (optional):** Under **How this works**, enable **Automatically archive eligible linked local review sessions on refresh**. This is off by default and also applies to previously closed or merged PRs once enabled.
+- **See what changed since your review:** When a PR has new commits after your last review, its row links to just those changes on GitHub, or to a compare view if the branch was force-pushed.
+- **Tune review sessions:** In **Settings**, add custom review instructions, or enable **Storybook for UI PRs** so the review session finds the PR's deployed Storybook and deep-links its most significant stories. Revisioner sends these to the PR's local review session when you click **Review** or **Resume**, and again after you change them.
+- **Archive linked review sessions (optional):** In **Settings**, enable **Automatically archive eligible linked local review sessions on refresh**. This is off by default and also applies to previously closed or merged PRs once enabled.
 
 ## Where your data goes
 
 Revisioner reads GitHub.com through the authenticated `gh` CLI. It reads PR and review metadata, check results, timeline events, and relevant review replies; syncing does not write to GitHub. The canvas is served on loopback.
 
-Your queue, history, notification state, linked session IDs, layout, dependencies, and archive preference are stored on this device in `$COPILOT_HOME/extension-data/pr-review-queue/queue.json` (`~/.copilot` is the default Copilot home). `PR_REVIEW_QUEUE_DATA_DIR` can point the extension process to a separate data directory.
+Your queue, history, notification state, linked session IDs, layout, dependencies, and settings are stored on this device in `$COPILOT_HOME/extension-data/pr-review-queue/queue.json` (`~/.copilot` is the default Copilot home). `PR_REVIEW_QUEUE_DATA_DIR` can point the extension process to a separate data directory.
 
 See the [behavior specification](docs/spec.md) for the details.
 

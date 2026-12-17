@@ -28,7 +28,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { joinSession, createCanvas, CanvasError } from "@microsoft/copilot-sdk/extension";
 import manifest from "./extension.json" with { type: "json" };
-import { createStore, logEvent, parsePR, saveCanvasDependencies, saveCanvasLayout, saveCanvasPosition, sectionOf, waitLabel } from "./store.mjs";
+import { createStore, logEvent, parsePR, saveCanvasDependencies, saveCanvasLayout, saveCanvasPosition, saveSettings, sectionOf, settingsOf, waitLabel } from "./store.mjs";
 import { addManual, statusText, syncQueue } from "./github.mjs";
 import { recordReviewResult, requestReview, reviewStatus } from "./review.mjs";
 import { archiveResult, archiveWork, dispatchArchives } from "./archive.mjs";
@@ -61,7 +61,7 @@ function serialize(state) {
     const now = Date.now();
     const sections = { active: [], ignore: [], closed: [] };
     for (const record of Object.values(state.records)) {
-        const { reviewRequest, watch, ...summary } = record;
+        const { reviewRequest, watch, instructionsWired, ...summary } = record;
         sections[sectionOf(record, now)].push({
             ...summary, wait: waitLabel(record, now), status: statusText(record), review: reviewStatus(record, now),
         });
@@ -75,7 +75,7 @@ function serialize(state) {
     sections.closed.sort((a, b) => (Date.parse(b.closedAt) || 0) - (Date.parse(a.closedAt) || 0));
     return { login: state.login, sections, canvasDependencies: state.canvasDependencies ?? [],
         canvasLayoutInitialized: !!state.canvasLayoutInitialized,
-        errors: state.errors, lastSync: state.lastSync, refreshing: !!inFlight, autoArchive: state.autoArchive === true };
+        errors: state.errors, lastSync: state.lastSync, refreshing: !!inFlight, settings: settingsOf(state) };
 }
 
 function place({ url, placement }) {
@@ -136,7 +136,7 @@ async function startServer(session) {
                 (req.headers.origin && req.headers.origin !== `http://${host}`)) {
                 return send(res, 403, { error: "Request not allowed." });
             }
-            const input = await body(req, path === "layout" ? 1024 * 1024 : path === "dependencies" ? 32768 : 4096);
+            const input = await body(req, path === "layout" ? 1024 * 1024 : path === "dependencies" || path === "settings" ? 32768 : 4096);
             let result;
             if (path === "refresh") {
                 await refresh();
@@ -144,9 +144,8 @@ async function startServer(session) {
             } else if (path === "add") {
                 result = await addManual(store, input.url);
                 await dispatchArchives(store, session);
-            } else if (path === "auto-archive") {
-                if (typeof input.enabled !== "boolean") throw new Error("Expected an automatic archiving preference.");
-                await store.update(state => { state.autoArchive = input.enabled; });
+            } else if (path === "settings") {
+                await saveSettings(store, input);
             } else if (path === "place") await place(input);
             else if (path === "position") await saveCanvasPosition(store, input);
             else if (path === "layout") await saveCanvasLayout(store, input);

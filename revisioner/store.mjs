@@ -89,6 +89,37 @@ export function createStore(directory = defaultDirectory) {
     return { read, update };
 }
 
+export const reviewInstructionsLimit = 2000;
+
+export function settingsOf(state) {
+    return {
+        autoArchive: state.autoArchive === true,
+        reviewInstructions: typeof state.reviewInstructions === "string" ? state.reviewInstructions : "",
+        storybookLinks: state.storybookLinks === true,
+    };
+}
+
+export async function saveSettings(store, input) {
+    const keys = Object.keys(input);
+    const known = ["autoArchive", "reviewInstructions", "storybookLinks"];
+    if (!keys.length || keys.some(key => !known.includes(key)) ||
+        ("autoArchive" in input && typeof input.autoArchive !== "boolean") ||
+        ("storybookLinks" in input && typeof input.storybookLinks !== "boolean") ||
+        ("reviewInstructions" in input && typeof input.reviewInstructions !== "string")) {
+        throw new Error("Invalid settings.");
+    }
+    const instructions = input.reviewInstructions?.trim();
+    if (instructions !== undefined && instructions.length > reviewInstructionsLimit) {
+        throw new Error(`Review instructions can be up to ${reviewInstructionsLimit} characters.`);
+    }
+    return store.update(state => {
+        if ("autoArchive" in input) state.autoArchive = input.autoArchive;
+        if ("storybookLinks" in input) state.storybookLinks = input.storybookLinks;
+        if (instructions !== undefined) state.reviewInstructions = instructions;
+        return settingsOf(state);
+    });
+}
+
 export function sectionOf(record, now = Date.now()) {
     if (record.state === "MERGED" || record.state === "CLOSED") return "closed";
     if (record.placement) return record.placement;

@@ -153,6 +153,7 @@ details.queue-group:focus-within { outline-offset: 3px; }
 .octicon-accent { color: var(--fgColor-accent, #0969da); }
 .pr-key { display: flex; align-items: center; gap: 2px; min-height: 24px; margin-top: 1px; overflow: visible; font-size: 11px; line-height: 16px; }
 .is-reviewed .pr-title { text-decoration: line-through; }
+.pr-since { margin-top: 2px; font-size: 11px; line-height: 16px; }
 .queue-badges { display: flex; flex-wrap: wrap; gap: 4px; margin: 5px 0 0; }
 .queue-view-toggle { display: flex; flex: none; }
 .queue-view-toggle [aria-pressed="true"] {
@@ -291,6 +292,14 @@ footer { margin-top: 18px; font-size: 12px; text-align: center; }
 .queue-how-steps > li { margin-bottom: 10px; }
 .queue-how-steps ul { margin: 2px 0 0; padding-left: 18px; list-style: disc; }
 .queue-how-steps ul li { color: var(--fgColor-muted, #59636e); }
+.queue-settings { padding-bottom: 20px; }
+.queue-settings fieldset { margin: 0 0 16px; padding: 0; border: 0; }
+.queue-settings legend { margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+.queue-settings textarea { display: block; width: 100%; min-height: 96px; margin-top: 4px; resize: vertical; }
+.queue-settings .note { margin: 4px 0 8px; font-size: 12px; }
+.queue-settings .form-checkbox { margin: 8px 0; }
+.queue-settings-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+#settings-feedback { margin: 0 0 12px; }
 .queue-love { color: var(--fgColor-danger, #d1242f); }
 #feedback, #warnings { margin-bottom: 12px; }
 #warnings summary { cursor: pointer; }
