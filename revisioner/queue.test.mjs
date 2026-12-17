@@ -232,17 +232,40 @@ test("review settings reach the review session once per change and only after a 
     assert.ok(sent[1].includes("send_session_message"));
     assert.deepEqual(await click(), { key, outcome: "opened", instructionsDelivered: true });
     await click(false);
-    assert.ok(sent[3].includes(`only if its ID is different from ${sessionId}`));
+    assert.ok(sent[3].includes(`verified session ID is in ${JSON.stringify([sessionId])}`));
     const replacement = "00000000-0000-4000-8000-000000000002";
     assert.deepEqual(await click(true, replacement), { key, outcome: "opened", instructionsDelivered: true });
-    assert.ok(sent[4].includes(`only if its ID is different from ${sessionId}`) && sent[4].includes(message.slice(1, -1)));
+    assert.ok(sent[4].includes(`verified session ID is in ${JSON.stringify([sessionId])}`) && sent[4].includes(message.slice(1, -1)));
+    await click(false, sessionId);
+    assert.ok(sent[5].includes(`verified session ID is in ${JSON.stringify([sessionId, replacement])}`));
     await saveSettings(store, { reviewInstructions: "", storybookLinks: false });
     await click(true, replacement);
-    assert.ok(sent[5].includes("no longer apply") && sent[5].includes(`only if its ID is ${replacement}`));
-    await click(false, replacement);
-    assert.ok(!sent[6].includes("Revisioner review settings"));
+    assert.ok(sent[6].includes("no longer apply") && !sent[6].includes("verified session ID is in"));
+    await click(true, sessionId);
+    assert.ok(sent[7].includes("no longer apply") && sent[7].includes(`verified session ID is in ${JSON.stringify([replacement])}`));
+    await click(false, sessionId);
+    assert.ok(sent[8].includes(`verified session ID is in ${JSON.stringify([replacement, sessionId])}`));
     await assert.rejects(recordReviewResult(store, { url, request: (await store.read()).records[key].reviewRequest.request,
         outcome: "unavailable", instructionsDelivered: true }), /Invalid/);
+});
+
+test("restoring settings after an unconfirmed change still sends the restored settings", async t => {
+    const store = await localStore(t);
+    await store.update(state => ensureRecord(state, url));
+    const sent = [];
+    const session = { sessionId: "coordinator-1", send: async ({ prompt }) => sent.push(prompt) };
+    const sessionId = "00000000-0000-4000-8000-000000000001";
+    await saveSettings(store, { storybookLinks: true });
+    await requestReview(store, session, url);
+    const { request } = (await store.read()).records[key].reviewRequest;
+    await recordReviewResult(store, { url, request, outcome: "opened", sessionId, instructionsDelivered: true });
+    await saveSettings(store, { storybookLinks: false });
+    await requestReview(store, session, url);
+    await store.update(state => { state.records[key].reviewRequest.at = "2026-03-01T10:00:00Z"; });
+    await saveSettings(store, { storybookLinks: true });
+    await requestReview(store, session, url);
+    assert.ok(sent[2].includes(storybookInstruction));
+    assert.ok(!sent[2].includes("verified session ID is in"));
 });
 
 test("review settings are sent on the first Review click before any session is linked", async t => {
