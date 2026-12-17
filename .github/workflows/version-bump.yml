@@ -2,8 +2,6 @@ name: Revisioner version bump
 
 on:
   pull_request:
-    paths:
-      - 'revisioner/**'
 
 permissions:
   contents: read
@@ -22,16 +20,34 @@ jobs:
           node-version: '24'
       - name: Require a version bump
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           node --input-type=module <<'JS'
           import { execFileSync } from "node:child_process";
-          import { readFileSync } from "node:fs";
-          import { checkVersionBump } from "./revisioner/version.mjs";
+          import { mkdtempSync, writeFileSync } from "node:fs";
+          import { tmpdir } from "node:os";
+          import { join } from "node:path";
+          import { pathToFileURL } from "node:url";
 
-          const path = "revisioner/version.json";
-          const base = process.env.BASE_SHA;
           const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
-          const baseSource = git("ls-tree", base, "--", path) ? git("show", `${base}:${path}`) : undefined;
-          checkVersionBump(readFileSync(path, "utf8"), baseSource);
+          const show = (rev, path) => git("ls-tree", rev, "--", path) ? git("show", `${rev}:${path}`) : undefined;
+
+          git("fetch", "--no-tags", "origin", `+refs/heads/${process.env.BASE_REF}:refs/remotes/origin/base`);
+          const base = git("rev-parse", "origin/base").trim();
+          const head = process.env.HEAD_SHA;
+          if (!git("diff", "--name-only", `${git("merge-base", base, head).trim()}`, head, "--", "revisioner/").trim()) {
+              console.log("revisioner/ is unchanged; no version bump needed.");
+              process.exit(0);
+          }
+
+          // Prefer the base branch's validator so a PR can't relax the rule it is checked against.
+          const validator = show(base, "revisioner/version.mjs") ?? show(head, "revisioner/version.mjs");
+          const file = join(mkdtempSync(join(tmpdir(), "version-")), "version.mjs");
+          writeFileSync(file, validator);
+          const { checkVersionBump } = await import(pathToFileURL(file));
+          const headSource = show(head, "revisioner/version.json");
+          if (headSource === undefined) throw new Error("revisioner/version.json is missing.");
+          checkVersionBump(headSource, show(base, "revisioner/version.json"));
+          console.log("Version bump OK.");
           JS

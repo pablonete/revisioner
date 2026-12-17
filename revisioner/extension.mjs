@@ -35,8 +35,8 @@ import { archiveResult, archiveWork, dispatchArchives } from "./archive.mjs";
 import { readVersion } from "./version.mjs";
 
 const store = createStore();
-const version = await readFile(new URL("version.json", import.meta.url), "utf8").then(readVersion, error => {
-    if (error.code !== "ENOENT") throw error;
+const version = await readFile(new URL("version.json", import.meta.url), "utf8").then(readVersion).catch(error => {
+    if (error.code !== "ENOENT") console.warn(`Revisioner: ignoring version.json: ${error.message}`);
     return null;
 });
 const [declaration] = manifest.canvases;
