@@ -366,7 +366,7 @@ function render(state, force = false) {
     $("warning-count").textContent = `GitHub returned partial results (${state.errors.length}). Some rows may be stale.`;
     $("warning-list").replaceChildren(...state.errors.map(error => node("li", "", error)));
     const active = state.sections.active.filter(record => record.priority || (!record.reviewed &&
-        (record.direct || record.assigned || record.manual || (!record.liveAt && !!record.legacyWait))));
+        (record.changedSinceReview || record.direct || record.assigned || record.manual || (!record.liveAt && !!record.legacyWait))));
     for (const prefix of ["", "board-"]) {
         const pill = $(prefix + "active-wait");
         pill.textContent = active.length;
