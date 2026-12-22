@@ -28,6 +28,8 @@ In Copilot chat, ask: **“Update the Revisioner extension from `https://github.
 
 Copilot won't install over an existing extension, so it moves the old folder aside, installs the new version under the same name, and then removes the old copy. Keeping the name matters: a different one adds a second Revisioner next to the first. Your queue is stored separately and is unaffected.
 
+After updating, reopen Revisioner and check the version in the footer against the `version` in [`revisioner/version.json`](revisioner/version.json) on `main`.
+
 ## Make it yours
 
 - **Add a PR:** Ask Copilot to add any PR URL to your review queue. This is useful for PRs that don't formally request your review.

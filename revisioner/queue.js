@@ -12,6 +12,7 @@ let updateVersion = 0;
 let openedSettings;
 const openHistory = new Set();
 const times = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const versionDates = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 
 function node(tag, className = "", text) {
     const element = document.createElement(tag);
@@ -354,6 +355,11 @@ function render(state, force = false) {
     if (!force && rendered === fingerprint) return;
     rendered = fingerprint;
     $("settings-open").disabled = false;
+    const versionLabel = $("extension-version");
+    versionLabel.hidden = !state.version;
+    versionLabel.textContent = state.version
+        ? ` · v${state.version.version} · ${versionDates.format(new Date(state.version.date))}`
+        : "";
     const filter = $("filter").value.trim().toLowerCase();
     renderRefreshed();
     $("warnings").hidden = !state.errors.length;
