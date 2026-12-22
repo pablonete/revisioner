@@ -247,7 +247,7 @@ function notification(state, record, id, type, reason, url, now) {
     state.notifications[id] ??= { id, key: record.key, type, reason, url, createdAt: now };
 }
 
-function merge(state, pr, info, extra, now, discovered, notify = true) {
+export function mergePRSnapshot(state, pr, info, extra, now, discovered, notify = true) {
     const old = state.records[pr.key];
     const own = loginIs(info.author, state.login);
     const currentReview = info.reviews.filter(r => r.commit?.oid === info.headRefOid && r.state !== "DISMISSED")
@@ -285,9 +285,10 @@ function merge(state, pr, info, extra, now, discovered, notify = true) {
         record.waitKind = waitKind;
         record.waitSince = start;
     }
-    if (record.state === "OPEN" && !waitKind && !record.manual && !record.reviewed && !record.watch) {
+    const hasReviewed = info.reviews.length > 0 || record.history.some(event => event.kind === "review");
+    if (record.state === "OPEN" && !waitKind && !record.manual && !hasReviewed && !record.watch) {
         record.baseSection = "ignore";
-    } else if (record.waitSince && record.baseSection === "ignore") {
+    } else if (record.baseSection === "ignore" && (record.waitSince || (record.state === "OPEN" && hasReviewed))) {
         delete record.baseSection;
     }
     if (start) logEvent(record, waitKind, start, waitKind === "request" ? "Review requested from you" : "Assigned to you", undefined, `${waitKind}:${start}`);
@@ -368,7 +369,7 @@ export async function syncQueue(store) {
                 continue;
             }
             errors.push(...result.extra.errors);
-            merge(state, result.pr, result.info, result.extra, now, found.has(result.pr.key));
+            mergePRSnapshot(state, result.pr, result.info, result.extra, now, found.has(result.pr.key));
         }
         if (!state.lastSync || stamp(state.lastSync) <= stamp(now)) {
             state.lastSync = now;
@@ -391,7 +392,7 @@ export async function addManual(store, url) {
         const record = ensureRecord(state, pr.url);
         if (!record.manual) logEvent(record, "queue", now, "Manually added");
         record.manual = true;
-        merge(state, pr, info, extra, now, false, false);
+        mergePRSnapshot(state, pr, info, extra, now, false, false);
         return { key: pr.key, warnings: extra.errors };
     });
 }

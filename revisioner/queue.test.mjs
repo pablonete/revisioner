@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createStore, ensureRecord, importMarkdown, newState, parsePR, saveCanvasDependencies, saveCanvasLayout, saveCanvasPosition, saveSettings, sectionOf, settingsOf } from "./store.mjs";
 import { recordReviewResult, requestReview, reviewStatus, storybookInstruction } from "./review.mjs";
-import { checkStatus, lastReviewOf, sinceReviewLink } from "./github.mjs";
+import { checkStatus, lastReviewOf, mergePRSnapshot, sinceReviewLink, statusText } from "./github.mjs";
 import { archiveRequests, archiveResult, archiveWork, dispatchArchives } from "./archive.mjs";
 
 const url = "https://github.com/example/widgets/pull/42";
@@ -197,6 +197,59 @@ test("the last reviewed commit remains the comparison baseline when approval is 
         { submittedAt: "2026-03-01T11:00:00Z", state: "DISMISSED", commit: { oid: "bbb" } },
     ];
     assert.equal(lastReviewOf({ reviews }).commit.oid, "bbb");
+});
+
+function mergeReviewSnapshot(state, headRefOid, reviews, now, direct = false) {
+    mergePRSnapshot(state, parsePR(url), { state: "OPEN", headRefOid, reviews, direct }, {}, now, true);
+    return state.records[key];
+}
+
+const commentOnA = {
+    submittedAt: "2026-03-01T10:00:00Z", state: "COMMENTED", commit: { oid: "aaa" }, url: `${url}#pullrequestreview-1`,
+};
+const approvalOnB = {
+    submittedAt: "2026-03-02T10:00:00Z", state: "APPROVED", commit: { oid: "bbb" }, url: `${url}#pullrequestreview-2`,
+};
+
+test("a reviewed PR stays active after an unrequested push and is marked reviewed again on approval", () => {
+    const state = newState();
+    state.login = "reviewer";
+    mergeReviewSnapshot(state, "aaa", [], "2026-03-01T09:00:00Z", true);
+    mergeReviewSnapshot(state, "aaa", [commentOnA], commentOnA.submittedAt);
+
+    const record = mergeReviewSnapshot(state, "bbb", [commentOnA], "2026-03-02T09:00:00Z");
+    assert.equal(sectionOf(record), "active");
+    assert.equal(record.reviewed, false);
+    assert.equal(statusText(record), "Changed since your review");
+
+    mergeReviewSnapshot(state, "bbb", [commentOnA, approvalOnB], approvalOnB.submittedAt);
+    assert.equal(sectionOf(record), "active");
+    assert.equal(record.reviewed, true);
+    assert.equal(statusText(record), "Approved by you");
+});
+
+test("sync clears stale automatic Ignore but preserves explicit Ignore", () => {
+    for (const placement of [undefined, "ignore"]) {
+        const state = newState();
+        state.login = "reviewer";
+        const record = Object.assign(ensureRecord(state, url), { baseSection: "ignore", placement });
+        mergeReviewSnapshot(state, "bbb", [approvalOnB], approvalOnB.submittedAt);
+        assert.equal(record.baseSection, undefined);
+        assert.equal(record.placement, placement);
+        assert.equal(sectionOf(record), placement ?? "active");
+    }
+});
+
+test("a saved review event repairs automatic Ignore even without a live review", () => {
+    const state = newState();
+    state.login = "reviewer";
+    const md = `## Ignore
+| [example/widgets#42](${url}) | @author | [Reviewed](${commentOnA.url}) | 9d |
+`;
+    importMarkdown(md, state, commentOnA.submittedAt);
+    const record = mergeReviewSnapshot(state, "bbb", [], approvalOnB.submittedAt);
+    assert.equal(sectionOf(record), "active");
+    assert.equal(record.reviewed, false);
 });
 
 test("settings keep the saved archive preference and validate review instructions", async t => {
